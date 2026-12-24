@@ -12,6 +12,7 @@
 | B-006 | 2026-12-24 | Sarvesh | Medium | Live S3/CloudFront smoke test requires human-approved credentials and infrastructure state | Publication is verified only with stubbed AWS until then | Prepare staging checklist; run human-approved smoke test and compare bytes | 2027-01-05 |
 | B-007 | 2026-12-24 | Siddhesh | Medium | No holidays or availability were confirmed; 25 Dec and 1 Jan are planned as working dates | Team capacity or date coverage may change | Confirm availability; carry forward with preserved IDs if unavailable | 2026-12-25 |
 | B-008 | 2026-12-24 | Siddhesh | Medium | Abstract includes deferred features absent from current code (IndicLID/IndicXlit, FAISS/CodeBERT, Postgres, Next.js, k-NN, Maps, 50 rules) | Scope ambiguity could cause false claims | Maintain explicit deferred list and request scope change before adding work | Ongoing |
+| B-009 | 2026-12-24 | Aayush | High | Local Python environment lacks pytest, FastAPI, Pydantic, multipart and Groq test dependencies; network package installation is unavailable in the audit sandbox | `python -m pytest tests -q` from `services/asr-service` cannot run in this environment; AAY-01 remains IN REVIEW | Restore a prepared virtual environment with `services/asr-service/requirements.txt` and run the suite before marking AAY-01 COMPLETED | 2026-12-25 |
 
 ## New Blocker Template
 

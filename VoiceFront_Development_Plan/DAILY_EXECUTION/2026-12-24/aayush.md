@@ -181,3 +181,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report — AAY-01
+
+- Completed tasks with task IDs and evidence: Static audit completed for `AAY-01` — `core/validation.py` accepted a valid WAV and rejected empty, non-audio, unsupported-type, bad-content and oversized-header inputs; `core/whisper_engine.py` defaulted to `live`, required explicit `ASR_MODE=simulator`, labelled simulator output and returned `AsrUnavailable` for missing local upstream dependencies after the fail-closed classification fix.
+- Incomplete tasks with reason and remaining work: Automated `python -m pytest tests -q` from `services/asr-service` was not runnable because pytest/FastAPI/Pydantic/multipart/Groq/tenacity are absent locally and package download is blocked; live WER evidence remains unavailable because no licensed audio fixtures are committed (B-005).
+- Modified/added files: `services/asr-service/core/whisper_engine.py` (missing `tenacity` now raises `AsrUnavailable` rather than escaping as `ModuleNotFoundError`).
+- Tests executed and exact results: Direct Python audit passed: default mode `live`; simulator mode `simulator`; simulator warning present; validation accepted `a.wav` and rejected all five negative cases; live mode without dependencies raised `AsrUnavailable: tenacity package is not installed`; AST syntax check passed for 9 ASR Python files.
+- Commit or change reference, if available: Working-tree change on `Aayush`; not committed.
+- Actual failures encountered: `python -m pytest tests -q` cannot import pytest; `pip install` cannot reach package index; live mode cannot call Groq without the `groq` dependency and `GROQ_API_KEY`.
+- New findings or decisions needed: B-009 added for the missing local verification environment; confirm whether approved real-audio clips and Groq credentials will be supplied for live-mode evidence.
+- Blockers and affected tasks/owners: B-005 and B-009 affect `AAY-01` and downstream `AAY-02` mode/language verification.
+- Carry-forward task IDs and proposed revised date: `AAY-01` remains `IN REVIEW` and should be verified with the full pytest command on 2026-12-25 after the environment is restored; `AAY-02` depends on SID-02 and the confirmed ASR mode behavior.
+- Next-day requirements and handoff notes: Run `python -m pytest tests -q` from `services/asr-service` in the prepared environment, confirm the 9 ASR tests pass, and verify `/v1/asr/transcribe` keeps simulator labelling and live-mode 503 behavior under FastAPI.

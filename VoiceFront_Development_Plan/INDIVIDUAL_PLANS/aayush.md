@@ -16,7 +16,7 @@
 
 | Date | Task ID | Task | Priority | Effort | Status |
 |---|---|---|---|---|---|
-| Thursday, 24 December 2026 | `AAY-01` | ASR baseline, validation checks and mode audit | P0 | 2h | NOT STARTED |
+| Thursday, 24 December 2026 | `AAY-01` | ASR baseline, validation checks and mode audit | P0 | 2h | IN REVIEW |
 | Friday, 25 December 2026 | `AAY-02` | Align language selection, detected-language reporting and normalization | P0 | 6h | NOT STARTED |
 | Saturday, 26 December 2026 | `AAY-03` | Live extraction audit and structured invalid fields | P0 | 6h | NOT STARTED |
 | Monday, 28 December 2026 | `AAY-04` | NLP edge-case tests and evaluation dataset baseline | P1 | 6h | NOT STARTED |

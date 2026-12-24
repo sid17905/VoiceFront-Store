@@ -9,7 +9,7 @@
 | Task ID | Planned date | Owner | Module | Task | Effort | Status | Evidence / carry-forward |
 |---|---|---|---|---|---|---|---|
 | `SID-01` | 2026-12-24 | Siddhesh | M00 Integration/Baseline | Baseline inventory and integration proof record | 2h | NOT STARTED | — |
-| `AAY-01` | 2026-12-24 | Aayush | M02 ASR | ASR baseline, validation checks and mode audit | 2h | NOT STARTED | — |
+| `AAY-01` | 2026-12-24 | Aayush | M02 ASR | ASR baseline, validation checks and mode audit | 2h | IN REVIEW | Static audit passed for mode/validation paths; pytest blocked by missing local dependencies; live benchmark has no approved audio clips (B-005/B-009). |
 | `DHI-01` | 2026-12-24 | Dhiren | M04/M07 Baseline | Layout and Flutter baseline verification | 2h | NOT STARTED | — |
 | `SAR-01` | 2026-12-24 | Sarvesh | M05/M06 Baseline | QA/publish baseline and browser dependency diagnosis | 2h | NOT STARTED | — |
 | `SID-02` | 2026-12-25 | Siddhesh | M01 Contracts | Audit shared contracts and standard error envelopes | 6h | NOT STARTED | — |
