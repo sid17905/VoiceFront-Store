@@ -16,6 +16,7 @@ import hmac
 import os
 import threading
 import time
+import uuid
 from collections import defaultdict
 
 from fastapi import HTTPException, Request
@@ -46,6 +47,22 @@ def _client_ip(request: Request) -> str:
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
+
+
+def _response_request_id(request: Request) -> str:
+    return request.headers.get("X-Request-ID", "").strip() or str(uuid.uuid4())[:8]
+
+
+def _error_response(status_code: int, error_code: str, message: str, request: Request,
+                    headers: dict[str, str] | None = None) -> JSONResponse:
+    response_headers = {"X-Request-ID": _response_request_id(request)}
+    if headers:
+        response_headers.update(headers)
+    return JSONResponse(
+        status_code=status_code,
+        content={"error_code": error_code, "message": message},
+        headers=response_headers,
+    )
 
 
 class RateLimiter:
@@ -91,24 +108,19 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             if declared is not None:
                 try:
                     if int(declared) > cap:
-                        return JSONResponse(
-                            status_code=413,
-                            content={"error_code": "REQUEST_TOO_LARGE",
-                                     "message": f"body exceeds {cap} bytes"},
+                        return _error_response(
+                            413, "REQUEST_TOO_LARGE", f"body exceeds {cap} bytes", request,
                         )
                 except ValueError:
-                    return JSONResponse(
-                        status_code=400,
-                        content={"error_code": "INVALID_CONTENT_LENGTH",
-                                 "message": "Content-Length is not a number"},
+                    return _error_response(
+                        400, "INVALID_CONTENT_LENGTH",
+                        "Content-Length is not a number", request,
                     )
 
         if path in (self.limiter.limits or {}):
             if not self.limiter.hit(path, _client_ip(request)):
-                return JSONResponse(
-                    status_code=429,
-                    content={"error_code": "RATE_LIMITED",
-                             "message": "too many requests; retry later"},
+                return _error_response(
+                    429, "RATE_LIMITED", "too many requests; retry later", request,
                     headers={"Retry-After": str(self.limiter.window)},
                 )
 

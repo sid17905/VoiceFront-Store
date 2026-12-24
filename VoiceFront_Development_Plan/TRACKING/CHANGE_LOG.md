@@ -42,6 +42,10 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-24 | Siddhesh | Status / Evidence | `SAR-02` | `NOT STARTED` | `COMPLETED` | Deterministic external-resource policy preserves findings; QA 24, publish 16 and browser E2E 2 passed. |
 | 2026-12-24 | Siddhesh | Blocker | `B-002`, `B-004` | Open | Resolved | Flutter checks passed; offline browser timeout removed and regression-tested. |
 | 2026-12-24 | Siddhesh | Blocker | `B-003` | Generic missing browser | Exact Playwright version mismatch | Version 1243 is expected; installed builds are 1208/1254; Chrome channel is the current workaround. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SID-02` | `NOT STARTED` | `COMPLETED` | Centralized top-level errors for HTTP/validation/domain/unexpected failures; fixed middleware request-ID and CORS ordering; enforced one NLP prompt source; consolidated `NlpExtractRequest`; contract 34, root 139, browser E2E 2 passed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SID-03` | `NOT STARTED` | `COMPLETED` | Traced `shop_id`: Flutter does not send it; ASR and NLP accept but ignore it and do not persist or echo it. Documented this compatibility behavior in both API contract files without claiming persistence. Added negative-path tests for missing/blank/overlong prompts, structured `invalid_fields`, and invalid QA/publish version IDs; contract 59, root 164 passed / 3 skipped, NLP 7 passed, schema drift passed. |
+| 2026-12-24 | Siddhesh | Finding / Dependency | `SID-03`, `D-13` | Unspecified | Compatibility-only, ignored | `shop_id` remains in request models for backward compatibility. Removing it or implementing persistence still requires the human sign-off required by D-13; no persistence is claimed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `DHI-02` | `NOT STARTED` | `COMPLETED` | Flutter backend calls now enforce supported locales and validate service response/error shapes, layout version headers, QA repair pairing, and publish URLs. Added `backend_contract_test.dart`; `flutter analyze --no-pub` reported no issues and all 8 Flutter tests passed. |
 
 ## Change Entry Template
 

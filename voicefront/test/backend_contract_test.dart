@@ -1,0 +1,181 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:voicefront/services/voicefront_backend_service.dart';
+
+http.Response jsonResponse(Object body, {int status = 200, Map<String, String>? headers}) =>
+    http.Response(
+      jsonEncode(body),
+      status,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        ...?headers,
+      },
+    );
+
+TypeMatcher<BackendException> backendError(int status, String code) =>
+    isA<BackendException>()
+    .having((error) => error.statusCode, 'statusCode', status)
+    .having((error) => error.errorCode, 'errorCode', code);
+
+void main() {
+  test('extract request matches the NLP contract and normalizes locale', () async {
+    late http.Request captured;
+    final response = await http.runWithClient(
+      () => VoiceFrontBackendService.extractStorefront(
+        'Tea shop',
+        'hi-IN',
+        'req-nlp',
+      ),
+      () => MockClient((request) async {
+        captured = request;
+        return jsonResponse({
+          'storefront_spec': {
+            'shop_name': 'Tea shop',
+            'category': 'food',
+            'products': [],
+          },
+          'is_valid': true,
+          'raw_prompt': 'Tea shop',
+          'invalid_fields': [],
+        });
+      }),
+    );
+
+    expect(captured.url.path, '/v1/nlp/extract');
+    expect(captured.headers['x-request-id'], 'req-nlp');
+    expect(jsonDecode(captured.body), {
+      'prompt': 'Tea shop',
+      'language': 'hi',
+    });
+    expect(response['storefront_spec']['shop_name'], 'Tea shop');
+  });
+
+  test('non-200 error envelope is preserved', () async {
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.extractStorefront('Tea', 'en', 'req-err'),
+        () => MockClient((_) async => jsonResponse({
+          'error_code': 'EMPTY_PROMPT',
+          'message': 'Prompt cannot be empty',
+        }, status: 400)),
+      ),
+      throwsA(
+        backendError(400, 'EMPTY_PROMPT').having(
+          (error) => error.message,
+          'message',
+          'Prompt cannot be empty',
+        ),
+      ),
+    );
+  });
+
+  test('invalid locale is rejected before an HTTP request', () async {
+    var calls = 0;
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.extractStorefront('Tea', 'ta-IN', 'req'),
+        () => MockClient((_) async {
+          calls += 1;
+          return jsonResponse({});
+        }),
+      ),
+      throwsA(backendError(400, 'CLIENT_UNSUPPORTED_LANGUAGE')),
+    );
+    expect(calls, 0);
+  });
+
+  test('layout response requires the version header and requested locale', () async {
+    late http.Request captured;
+    final page = await http.runWithClient(
+      () => VoiceFrontBackendService.generateLayout(
+        {'shop_name': 'Tea'},
+        'mr_IN',
+        'req-layout',
+      ),
+      () => MockClient((request) async {
+        captured = request;
+        return jsonResponse(
+          {'template_id': 'food', 'html': '<html></html>'},
+          headers: {'x-storefront-version': 'version-2'},
+        );
+      }),
+    );
+
+    expect(captured.headers['accept-language'], 'mr');
+    expect(page.version, 'version-2');
+    expect(page.html, '<html></html>');
+  });
+
+  test('QA repaired revision is decoded from the version header', () async {
+    final result = await http.runWithClient(
+      () => VoiceFrontBackendService.runQa(
+        'version-1',
+        'req-qa',
+        repair: true,
+      ),
+      () => MockClient((request) async {
+        expect(jsonDecode(request.body), {
+          'version_id': 'version-1',
+          'auto_repair': true,
+        });
+        return jsonResponse(
+          {
+            'qa_report': {
+              'passed': true,
+              'pass_rule': 'no-critical',
+              'total_violations': 0,
+              'critical_violations': 0,
+              'repaired_count': 1,
+              'avg_repair_latency_ms': 2.0,
+              'violations': [],
+              'repair_notes': [],
+              'elapsed_ms': 4.0,
+            },
+            'status': 'REPAIRED',
+            'repaired_html': '<html>repaired</html>',
+          },
+          headers: {'x-storefront-version': 'version-repaired'},
+        );
+      }),
+    );
+
+    expect(result.report['passed'], isTrue);
+    expect(result.repairedPage?.version, 'version-repaired');
+    expect(result.repairedPage?.html, '<html>repaired</html>');
+  });
+
+  test('malformed QA report is rejected as an upstream contract failure', () async {
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.runQa('version-1', 'req-qa'),
+        () => MockClient((_) async => jsonResponse({'qa_report': []})),
+      ),
+      throwsA(backendError(502, 'INVALID_RESPONSE')),
+    );
+  });
+
+  test('simulator ASR response is never accepted as live transcript', () async {
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.transcribe(
+          Uint8List.fromList([1, 2, 3]),
+          'en',
+          'req-asr',
+        ),
+        () => MockClient((_) async => jsonResponse({
+          'transcript': 'synthetic',
+          'language': 'en',
+          'confidence': 0.0,
+          'segments': [],
+          'mode': 'simulator',
+          'warning': 'synthetic response',
+        })),
+      ),
+      throwsA(backendError(503, 'ASR_SIMULATOR_MODE')),
+    );
+  });
+}

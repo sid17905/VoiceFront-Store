@@ -3,6 +3,7 @@
          debug/profile manifests declared INTERNET, so the live path
          silently fell back in release). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="VoiceFront Store!"
         android:name="${applicationName}"

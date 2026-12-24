@@ -25,6 +25,17 @@ DEFAULT_PROMPT = (
     "items for sale, prices, location, and opening hours."
 )
 PLACEHOLDER_KEYS = {"", "mock", "placeholder", "your_groq_api_key_here"}
+SUPPORTED_LANGUAGE_HINTS = {"en", "hi", "mr"}
+LANGUAGE_ALIASES = {
+    "english": "en",
+    "hindi": "hi",
+    "marathi": "mr",
+    "en-in": "en",
+    "en-us": "en",
+    "en-gb": "en",
+    "hi-in": "hi",
+    "mr-in": "mr",
+}
 
 SIMULATED_TEXT = (
     "Welcome to Tony's Pizza Kitchen. We serve fresh Margherita Pizza for "
@@ -37,6 +48,10 @@ class AsrUnavailable(RuntimeError):
     """Raised when live transcription cannot be performed."""
 
 
+class UnsupportedLanguage(ValueError):
+    """Raised when an ASR language hint is outside the approved scope."""
+
+
 def mode() -> str:
     value = os.getenv("ASR_MODE", "live").strip().lower()
     return value if value in {"live", "simulator"} else "live"
@@ -44,6 +59,26 @@ def mode() -> str:
 
 def _key() -> str:
     return os.getenv("GROQ_API_KEY", "").strip()
+
+
+def normalize_language_hint(language: str | None) -> str | None:
+    """Return an approved language code, or None when no hint was supplied."""
+    if language is None or not language.strip():
+        return None
+    cleaned = language.strip().lower().replace("_", "-")
+    canonical = LANGUAGE_ALIASES.get(cleaned, cleaned.split("-", 1)[0])
+    if canonical not in SUPPORTED_LANGUAGE_HINTS:
+        raise UnsupportedLanguage(f"unsupported ASR language: {language}")
+    return canonical
+
+
+def _detected_language(response) -> str:
+    """Report Whisper's language evidence without substituting the request hint."""
+    detected = getattr(response, "language", None)
+    if not isinstance(detected, str) or not detected.strip():
+        return "unknown"
+    cleaned = detected.strip().lower().replace("_", "-")
+    return LANGUAGE_ALIASES.get(cleaned, cleaned.split("-", 1)[0])
 
 
 def _simulator_response(language: str) -> dict:
@@ -57,7 +92,9 @@ def _simulator_response(language: str) -> dict:
     }
 
 
-def _live_call(file_bytes: bytes, filename: str, language: str | None) -> dict:
+def _live_call(
+    file_bytes: bytes, filename: str, language: str | None, api_key: str | None = None,
+) -> dict:
     """Synchronous Groq call — executed in a worker thread (A4)."""
     try:
         from common_utils.groq_client import GroqNotConfigured, client as groq_client, model
@@ -65,7 +102,7 @@ def _live_call(file_bytes: bytes, filename: str, language: str | None) -> dict:
         raise AsrUnavailable("common_utils is not importable") from exc
 
     try:
-        client = groq_client()
+        client = groq_client(api_key) if api_key else groq_client()
     except GroqNotConfigured as exc:
         raise AsrUnavailable(str(exc)) from exc
 
@@ -76,16 +113,15 @@ def _live_call(file_bytes: bytes, filename: str, language: str | None) -> dict:
         "response_format": "verbose_json",
         "temperature": 0.0,
     }
-    if language:
-        kwargs["language"] = language
+    language_hint = normalize_language_hint(language)
+    if language_hint:
+        kwargs["language"] = language_hint
 
-    response = client.audio.transcriptions.create(**kwargs)
+    response = client.with_options(timeout=25, max_retries=0).audio.transcriptions.create(**kwargs)
     text = getattr(response, "text", "") or ""
-    # A6: use the language Whisper reports, not the value we asked for.
-    detected = getattr(response, "language", None) or language or "en"
     return {
         "transcript": normalize_transcript(text),
-        "language": detected,
+        "language": _detected_language(response),
         "confidence": 0.0,   # Whisper does not expose a calibrated score
         "mode": "live",
         "segments": getattr(response, "segments", []) or [],
@@ -99,9 +135,7 @@ async def transcribe_audio(
     api_key: str | None = None,
 ) -> dict:
     """Transcribe audio. Raises AsrUnavailable when live mode cannot proceed."""
-    if api_key:
-        os.environ["GROQ_API_KEY"] = api_key
-
+    language = normalize_language_hint(language)
     if mode() == "simulator":
         return _simulator_response(language or "en")
 
@@ -129,7 +163,10 @@ async def transcribe_audio(
 
     started = time.monotonic()
     try:
-        result = await asyncio.to_thread(call, file_bytes, filename, language)
+        result = await asyncio.wait_for(
+            asyncio.to_thread(call, file_bytes, filename, language, api_key),
+            timeout=45,
+        )
     except Exception as exc:
         logger.error("live transcription failed: %s", type(exc).__name__)
         raise AsrUnavailable("transcription service unavailable") from exc

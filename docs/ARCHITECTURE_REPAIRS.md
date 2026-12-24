@@ -204,3 +204,19 @@ If a full rename is too invasive for this cycle, do the minimum that removes col
 | A4 | 4–6 h | A2 | Removes the class of import bugs that make proofs unreliable |
 
 Do **A2 before A1** if the logging crash is blocking test runs; otherwise A1 first.
+
+## Versioned and localized storefronts
+
+The Flutter app calls the existing ASR, NLP, layout, QA, and publish endpoints over HTTP. Flutter stores the active draft and local version history on the device. Speech capture uses Android's microphone and sends short WAV recordings to ASR. The merchant can edit the transcript before extraction and choose the storefront language independently of the app language.
+
+Layout validates the shared StorefrontSpec, uses Accept-Language for English, Hindi, or Marathi storefront labels, and returns the generated UUID in X-Storefront-Version. The HTML body stays in the existing JSON response. Layout writes generated artifacts and QA writes repaired artifacts under separate directories. The services share the artifact volumes on a single Compose host. Publish mounts both volumes read-only.
+
+The publisher needs QA_URL, PUBLISH_DOMAIN (a hostname), PUBLISH_S3_BUCKET, and PUBLISH_CLOUDFRONT_DIST_ID. It loads the requested bytes once, asks QA to audit those bytes without repair, and requires a well-formed zero-critical pass before upload. For staged runs, set INTERNAL_API_KEY outside the app. Flutter accepts it at runtime over HTTPS or emulator loopback.
+
+## Benchmark and release
+
+1. Start the five services locally and run python scripts/run_all_suites.py. Use Python 3.12 for the CI-equivalent environment.
+2. Install the QA image's Chromium and axe-core dependencies. Run the opt-in browser suite in docs/results.md.
+3. Run python scripts/evaluate_multilingual.py --output .voicefront/holdout.json against the NLP endpoint. Repeat with the live service configured and save the results separately. The visualizer accepts the JSON replay, which contains timings and field-level outcomes without brief or transcript text.
+4. Add --audio-manifest to evaluate real ASR. The manifest is a JSON array with file, locale, reference, required_terms, and optional media_type. File paths are relative to the manifest. Use licensed or consented clips and provide at least 20 each for en, hi, and mr.
+5. Have the staging operator provision private S3 and CloudFront. Publish one reviewed version per language and compare the CDN response bytes to the locally audited HTML.
