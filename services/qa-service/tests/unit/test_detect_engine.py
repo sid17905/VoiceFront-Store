@@ -89,3 +89,59 @@ def test_detect_violations_raises_qa_violation_error_on_playwright_crash():
             assert False, "expected QaViolationError"
         except Exception as exc:
             assert exc.__class__.__name__ == "QaViolationError"
+
+
+def _fake_playwright_module(page):
+    browser = MagicMock()
+    browser.new_page.return_value = page
+    chromium = MagicMock()
+    chromium.launch.return_value = browser
+    playwright = MagicMock()
+    playwright.chromium = chromium
+    context = MagicMock()
+    context.__enter__.return_value = playwright
+    context.__exit__.return_value = False
+    return context, chromium
+
+
+def test_detect_violations_uses_default_browser_when_channel_is_unset(monkeypatch):
+    page = MagicMock()
+    context, chromium = _fake_playwright_module(page)
+    monkeypatch.delenv("QA_CHROMIUM_CHANNEL", raising=False)
+    monkeypatch.setattr(detect_engine, "sync_playwright", lambda: context)
+    monkeypatch.setattr(detect_engine, "load_rules", lambda *args, **kwargs: [])
+    monkeypatch.setattr(detect_engine, "_run_axe", lambda page, rules: [])
+    monkeypatch.setattr(detect_engine, "_run_custom_checks", lambda page, rules, errors: [])
+
+    detect_engine.detect_violations("<html></html>", viewport_widths=[320])
+
+    chromium.launch.assert_called_once_with()
+
+
+def test_detect_violations_uses_configured_chromium_channel(monkeypatch):
+    page = MagicMock()
+    context, chromium = _fake_playwright_module(page)
+    monkeypatch.setenv("QA_CHROMIUM_CHANNEL", "chrome")
+    monkeypatch.setattr(detect_engine, "sync_playwright", lambda: context)
+    monkeypatch.setattr(detect_engine, "load_rules", lambda *args, **kwargs: [])
+    monkeypatch.setattr(detect_engine, "_run_axe", lambda page, rules: [])
+    monkeypatch.setattr(detect_engine, "_run_custom_checks", lambda page, rules, errors: [])
+
+    detect_engine.detect_violations("<html></html>", viewport_widths=[320])
+
+    chromium.launch.assert_called_once_with(channel="chrome")
+
+
+def test_detect_violations_surfaces_unavailable_browser_channel(monkeypatch):
+    context, chromium = _fake_playwright_module(MagicMock())
+    chromium.launch.side_effect = RuntimeError("Chromium distribution 'missing' is not found")
+    monkeypatch.setenv("QA_CHROMIUM_CHANNEL", "missing")
+    monkeypatch.setattr(detect_engine, "sync_playwright", lambda: context)
+    monkeypatch.setattr(detect_engine, "load_rules", lambda *args, **kwargs: [])
+
+    try:
+        detect_engine.detect_violations("<html></html>", viewport_widths=[320])
+        assert False, "expected QaViolationError"
+    except detect_engine.QaViolationError as exc:
+        assert exc.error_code == "QA_DETECT_PIPELINE_FAILURE"
+        assert "missing" in exc.message

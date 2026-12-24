@@ -41,6 +41,7 @@ except ImportError:  # pragma: no cover - fallback for standalone/local testing
 DEFAULT_RULES_DIR = Path(__file__).resolve().parents[3] / "data" / "constraint-rules"
 DEFAULT_VIEWPORT_WIDTHS = [320, 375, 768, 1024, 1440]  # QA_VIEWPORT_WIDTHS, environment.md
 VIEWPORT_HEIGHT = 900  # arbitrary but consistent tall viewport; width is what the rules care about
+CHROMIUM_CHANNEL_ENV = "QA_CHROMIUM_CHANNEL"
 
 # axe-core is expected to be installed via `npm install axe-core` (per files.md's
 # node_modules convention) so the raw JS can be injected into the Playwright page
@@ -231,6 +232,18 @@ def _run_custom_checks(page, rules: list[dict], console_errors: list[str]) -> li
 # Public entry point
 # ---------------------------------------------------------------------------
 
+def _chromium_launch_kwargs() -> dict[str, Any]:
+    """Return explicit Playwright launch options from the environment.
+
+    ``QA_CHROMIUM_CHANNEL=chrome`` selects an installed browser channel (for
+    example system Chrome) when Playwright's managed Chromium is unavailable.
+    An unset or blank value preserves Playwright's default managed-browser
+    behavior. Invalid channels are intentionally left for Playwright to reject
+    rather than silently falling back to another browser.
+    """
+    channel = os.getenv(CHROMIUM_CHANNEL_ENV, "").strip()
+    return {"channel": channel} if channel else {}
+
 
 def detect_violations(
     html_content: str,
@@ -252,7 +265,7 @@ def detect_violations(
 
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = p.chromium.launch(**_chromium_launch_kwargs())
             try:
                 for width in viewport_widths:
                     page = browser.new_page(viewport={"width": width, "height": VIEWPORT_HEIGHT})
