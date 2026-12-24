@@ -33,18 +33,15 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 - Task IDs, ownership, effort estimates, dependencies and acceptance criteria are unchanged.
 - Daily execution directories and all master, individual, integration and tracking date references were updated.
 
-## Baseline Execution Update — 2026-12-24
+## DHI-01 Baseline Update — 2026-12-24
 
-- Recorded the first execution-day baseline in the available environment; no product source behavior was changed.
-- `python scripts/verify_step.py --list`: exited 0 and listed 22 proof steps.
-- Python compile check: `compileall` exited 0; a separate AST parse checked 97 Python files with 0 errors.
-- Direct ASR baseline checks passed: simulator/live mode selection was correct; simulator output carried a warning; the 25 MB limit, malformed payload rejection and oversized payload rejection behaved as specified.
-- Full pytest suites were not executable because the managed Python runtime had no project dependencies and PyPI access was blocked; logged as B-009.
-- Prerequisite check: system Chrome exists; Playwright browser cache and local axe-core are absent; Flutter, Dart, Docker and Terraform are unavailable; `tests/e2e/test_versioned_publish.py` is absent.
-- Static integration findings: `QA_CHROMIUM_CHANNEL` is referenced only in plan/tracking documents, not runtime code; layout does not issue `X-Storefront-Version`; QA/publish still resolve seed fixtures rather than generated versions.
-- Proof drift confirmed: seven proof targets in `docs/proofs.json` point to absent tests; logged as B-010.
-- GitHub branch verification and remote tracking could not be completed from the sandbox; logged as B-011.
-- Updated `SID-01`, `AAY-01`, `DHI-01` and `SAR-01` in `PROGRESS_TRACKER.md` to `IN PROGRESS` with measured evidence; no task is marked complete.
+- Scope: Dhiren's `DHI-01` only; no product source behavior was changed.
+- Direct layout baseline: all five categories selected their expected template and palette and returned 4/4 assembled component sections with `has_components=True`.
+- Renderer import failed because Jinja2 is absent; full layout pytest is blocked because project dependencies are not installed and PyPI access is blocked (B-009).
+- Flutter, Dart, ADB and the Android emulator are unavailable (B-002); an Android project and widget test file are present, but `flutter analyze`, `flutter test` and build evidence cannot be produced here.
+- Client inspection confirmed the text chain: NLP `8002` -> layout `8003` -> QA `8004` -> preview/publish `8005`; no service call exists for ASR `8001`.
+- Preview/publish derives `version_id` from the shop name, while layout returns only `template_id` and `html`; `voicefront/lib/screens/draft_screen.dart` is absent (B-010).
+- Marked `DHI-01` as `BLOCKED` in `PROGRESS_TRACKER.md`; no task is marked complete.
 
 ## Change Entry Template
 

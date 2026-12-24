@@ -8,10 +8,10 @@
 
 | Task ID | Planned date | Owner | Module | Task | Effort | Status | Evidence / carry-forward |
 |---|---|---|---|---|---|---|---|
-| `SID-01` | 2026-12-24 | Siddhesh | M00 Integration/Baseline | Baseline inventory and integration proof record | 2h | IN PROGRESS | 2026-12-24: proof registry lists 22 steps; Python syntax check parsed 97 files with 0 errors; full pytest blocked by B-009; seven proof targets are missing (B-010); Git tree remains uncommitted (B-001). |
-| `AAY-01` | 2026-12-24 | Aayush | M02 ASR | ASR baseline, validation checks and mode audit | 2h | IN PROGRESS | 2026-12-24: live/simulator mode selection verified directly; simulator is labelled; 25 MB cap, malformed payload and oversize rejection verified directly. Full ASR pytest blocked by B-009; real-audio evidence remains B-005. |
-| `DHI-01` | 2026-12-24 | Dhiren | M04/M07 Baseline | Layout and Flutter baseline verification | 2h | IN PROGRESS | 2026-12-24: layout/client source and call flow inspected; Python source parsed; `voicefront/lib/screens/draft_screen.dart` is absent. Flutter toolchain is unavailable (B-002) and runtime suites are blocked by B-009. |
-| `SAR-01` | 2026-12-24 | Sarvesh | M05/M06 Baseline | QA/publish baseline and browser dependency diagnosis | 2h | IN PROGRESS | 2026-12-24: system Chrome exists, but Playwright browser cache and local axe-core are absent; `QA_CHROMIUM_CHANNEL` is not implemented in runtime code; `tests/e2e/test_versioned_publish.py` is absent (B-010). Runtime suites blocked by B-009. |
+| `SID-01` | 2026-12-24 | Siddhesh | M00 Integration/Baseline | Baseline inventory and integration proof record | 2h | NOT STARTED | — |
+| `AAY-01` | 2026-12-24 | Aayush | M02 ASR | ASR baseline, validation checks and mode audit | 2h | NOT STARTED | — |
+| `DHI-01` | 2026-12-24 | Dhiren | M04/M07 Baseline | Layout and Flutter baseline verification | 2h | BLOCKED | 2026-12-24: all five categories selected the expected template, palette and 4/4 assembled components; renderer/import and pytest blocked by missing Jinja2 plus B-009; Flutter/Dart/ADB/emulator unavailable (B-002); `draft_screen.dart` absent (B-010). No source behavior changed. |
+| `SAR-01` | 2026-12-24 | Sarvesh | M05/M06 Baseline | QA/publish baseline and browser dependency diagnosis | 2h | NOT STARTED | — |
 | `SID-02` | 2026-12-25 | Siddhesh | M01 Contracts | Audit shared contracts and standard error envelopes | 6h | NOT STARTED | — |
 | `AAY-02` | 2026-12-25 | Aayush | M02 ASR | Align language selection, detected-language reporting and normalization | 6h | NOT STARTED | — |
 | `DHI-02` | 2026-12-25 | Dhiren | M07 Flutter | Flutter text flow and rendering contract verification | 6h | NOT STARTED | — |
