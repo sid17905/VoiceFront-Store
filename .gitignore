@@ -1,0 +1,76 @@
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+
+# Flutter / Dart build output
+**/build/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/android/local.properties
+**/android/.gradle/
+**/android/app/debug/
+**/android/app/profile/
+**/android/app/release/
+
+# Scaffold leftover from project generation
+temp_fresh/
+
+# Editors / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# ---------------------------------------------------------------
+# Audit remediation additions (2026-10-18)
+# ---------------------------------------------------------------
+
+# Vendored third-party clone with its own .git — never commit
+scrapy/
+
+# Local model-router config (contains a local API key)
+opencode.json
+
+# Binary deliverables and archives belong in the submission, not in git
+docs.zip
+*.zip
+*.docx
+*.pptx
+*.pdf
+*.xlsx
+
+# Generated artefacts (regenerate with tools/, do not commit)
+data/provenance-highlights/
+data/design-reference/*/screenshot.png
+data/design-reference/*/page.html
+
+# Local state written by the verifier
+docs/state.json
+
+# Test/runtime databases
+*.db
+*.sqlite
+*.sqlite3
+
+
+# QA history database (generated at runtime)
+qa_history.db
+services/qa-service/node_modules/

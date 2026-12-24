@@ -1,0 +1,94 @@
+{
+  "recorded_at": "2026-10-18T12:13:52+00:00",
+  "python": "3.14.3",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "missing_dependencies": [],
+  "suites": {
+    "nlp": {
+      "status": "pass",
+      "exit_code": 0,
+      "summary": "4 passed in 1.18s",
+      "tail": [
+        "....                                                                     [100%]",
+        "4 passed in 1.18s"
+      ]
+    },
+    "layout": {
+      "status": "pass",
+      "exit_code": 0,
+      "summary": "2 passed in 1.99s",
+      "tail": [
+        "..                                                                       [100%]",
+        "2 passed in 1.99s"
+      ]
+    },
+    "qa": {
+      "status": "pass",
+      "exit_code": 0,
+      "summary": "13 passed in 1.04s",
+      "tail": [
+        ".............                                                            [100%]",
+        "13 passed in 1.04s"
+      ]
+    },
+    "publish": {
+      "status": "unavailable",
+      "exit_code": 2,
+      "summary": "1 error in 0.68s",
+      "tail": [
+        "C:\\Python314\\Lib\\importlib\\__init__.py:88: in import_module",
+        "    return _bootstrap._gcd_import(name[level:], package, level)",
+        "           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "tests\\test_s3_uploader.py:13: in <module>",
+        "    import core.s3_uploader as s3_uploader",
+        "core\\s3_uploader.py:23: in <module>",
+        "    import boto3",
+        "E   ModuleNotFoundError: No module named 'boto3'",
+        "=========================== short test summary info ===========================",
+        "ERROR tests/test_s3_uploader.py",
+        "!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!",
+        "1 error in 0.68s"
+      ]
+    },
+    "asr": {
+      "status": "pass",
+      "exit_code": 0,
+      "summary": "2 passed in 1.08s",
+      "tail": [
+        "..                                                                       [100%]",
+        "2 passed in 1.08s"
+      ]
+    },
+    "e2e": {
+      "status": "pass",
+      "exit_code": 0,
+      "summary": "1 passed in 0.72s",
+      "tail": [
+        ".                                                                        [100%]",
+        "1 passed in 0.72s"
+      ]
+    },
+    "contract": {
+      "status": "absent",
+      "detail": "F:\\VoiceFront-Store\\tests\\contract does not exist"
+    },
+    "layout-security": {
+      "status": "pass",
+      "exit_code": 0,
+      "summary": "45 passed in 0.81s",
+      "tail": [
+        ".............................................                            [100%]",
+        "45 passed in 0.81s"
+      ]
+    },
+    "security": {
+      "status": "pass",
+      "exit_code": 0,
+      "summary": "44 passed in 0.58s",
+      "tail": [
+        "............................................                             [100%]",
+        "44 passed in 0.58s"
+      ]
+    }
+  }
+}
