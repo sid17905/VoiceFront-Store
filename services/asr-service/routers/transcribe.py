@@ -53,27 +53,27 @@ async def transcribe_audio_endpoint(
 
     try:
         validate_audio_upload(audio_file.filename, audio_file.content_type, content_length)
-    except InvalidAudio as exc:
+    except InvalidAudio:
         raise HTTPException(
             status_code=400,
-            detail={"error_code": "ASR_UNSUPPORTED_FORMAT", "message": str(exc)},
+            detail={"error_code": "ASR_UNSUPPORTED_FORMAT", "message": "Audio file is invalid or unsupported."},
         )
 
     content = await audio_file.read()
     try:
         validate_audio_content(content)
-    except InvalidAudio as exc:
+    except InvalidAudio:
         raise HTTPException(
             status_code=400,
-            detail={"error_code": "ASR_UNSUPPORTED_FORMAT", "message": str(exc)},
+            detail={"error_code": "ASR_UNSUPPORTED_FORMAT", "message": "Audio file is invalid or unsupported."},
         )
 
     try:
         language_hint = normalize_language_hint(language)
-    except UnsupportedLanguage as exc:
+    except UnsupportedLanguage:
         raise HTTPException(
             status_code=400,
-            detail={"error_code": "ASR_UNSUPPORTED_LANGUAGE", "message": str(exc)},
+            detail={"error_code": "ASR_UNSUPPORTED_LANGUAGE", "message": "Unsupported ASR language."},
         )
 
     try:
@@ -82,11 +82,11 @@ async def transcribe_audio_endpoint(
             filename=audio_file.filename or "audio.wav",
             language=language_hint,
         )
-    except AsrUnavailable as exc:
+    except AsrUnavailable:
         # A1: never fabricate a transcript. The caller must know ASR is down.
         raise HTTPException(
             status_code=503,
-            detail={"error_code": "ASR_UPSTREAM_UNAVAILABLE", "message": str(exc)},
+            detail={"error_code": "ASR_UPSTREAM_UNAVAILABLE", "message": "Transcription service is unavailable."},
         )
     except Exception:
         raise HTTPException(
