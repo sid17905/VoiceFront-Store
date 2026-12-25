@@ -59,8 +59,11 @@ class ExtractedEntities(BaseModel):
 
 
 class NlpExtractRequest(BaseModel):
-    prompt: str = Field(..., min_length=1, max_length=4000,
-                       description="Raw English text prompt or speech transcript")
+    prompt: Optional[str] = Field(default=None, description="Direct text prompt")
+    transcript: Optional[str] = Field(
+        default=None, description="Audio transcript (backward compatibility)"
+    )
+    language: Optional[str] = Field(default="en", description="Language code")
     shop_id: Optional[str] = Field(default=None, description="Optional shop identifier")
 
 

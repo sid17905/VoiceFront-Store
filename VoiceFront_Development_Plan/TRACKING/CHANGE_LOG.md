@@ -33,15 +33,19 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 - Task IDs, ownership, effort estimates, dependencies and acceptance criteria are unchanged.
 - Daily execution directories and all master, individual, integration and tracking date references were updated.
 
-## DHI-01 Baseline Update — 2026-12-24
+## Implementation Evidence — 2026-12-24
 
-- Scope: Dhiren's `DHI-01` only; no product source behavior was changed.
-- Direct layout baseline: all five categories selected their expected template and palette and returned 4/4 assembled component sections with `has_components=True`.
-- Renderer import failed because Jinja2 is absent; full layout pytest is blocked because project dependencies are not installed and PyPI access is blocked (B-009).
-- Flutter, Dart, ADB and the Android emulator are unavailable (B-002); an Android project and widget test file are present, but `flutter analyze`, `flutter test` and build evidence cannot be produced here.
-- Client inspection confirmed the text chain: NLP `8002` -> layout `8003` -> QA `8004` -> preview/publish `8005`; no service call exists for ASR `8001`.
-- Preview/publish derives `version_id` from the shop name, while layout returns only `template_id` and `html`; `voicefront/lib/screens/draft_screen.dart` is absent (B-010).
-- Marked `DHI-01` as `BLOCKED` in `PROGRESS_TRACKER.md`; no task is marked complete.
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-24 | Siddhesh | Status / Evidence | `SID-01`, `AAY-01`, `DHI-01`, `SAR-01` | `NOT STARTED` | `COMPLETED` | Baseline commands and audit evidence recorded; all Python suites, schema drift, Flutter checks and browser prerequisites were diagnosed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `AAY-02` | `NOT STARTED` | `COMPLETED` | Language hints normalized to `en|hi|mr`; detected language no longer falls back to the request hint; currency and Unicode digits normalized; ASR 25 passed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SAR-02` | `NOT STARTED` | `COMPLETED` | Deterministic external-resource policy preserves findings; QA 24, publish 16 and browser E2E 2 passed. |
+| 2026-12-24 | Siddhesh | Blocker | `B-002`, `B-004` | Open | Resolved | Flutter checks passed; offline browser timeout removed and regression-tested. |
+| 2026-12-24 | Siddhesh | Blocker | `B-003` | Generic missing browser | Exact Playwright version mismatch | Version 1243 is expected; installed builds are 1208/1254; Chrome channel is the current workaround. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SID-02` | `NOT STARTED` | `COMPLETED` | Centralized top-level errors for HTTP/validation/domain/unexpected failures; fixed middleware request-ID and CORS ordering; enforced one NLP prompt source; consolidated `NlpExtractRequest`; contract 34, root 139, browser E2E 2 passed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SID-03` | `NOT STARTED` | `COMPLETED` | Traced `shop_id`: Flutter does not send it; ASR and NLP accept but ignore it and do not persist or echo it. Documented this compatibility behavior in both API contract files without claiming persistence. Added negative-path tests for missing/blank/overlong prompts, structured `invalid_fields`, and invalid QA/publish version IDs; contract 59, root 164 passed / 3 skipped, NLP 7 passed, schema drift passed. |
+| 2026-12-24 | Siddhesh | Finding / Dependency | `SID-03`, `D-13` | Unspecified | Compatibility-only, ignored | `shop_id` remains in request models for backward compatibility. Removing it or implementing persistence still requires the human sign-off required by D-13; no persistence is claimed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `DHI-02` | `NOT STARTED` | `COMPLETED` | Flutter backend calls now enforce supported locales and validate service response/error shapes, layout version headers, QA repair pairing, and publish URLs. Added `backend_contract_test.dart`; `flutter analyze --no-pub` reported no issues and all 8 Flutter tests passed. |
 
 ## Change Entry Template
 

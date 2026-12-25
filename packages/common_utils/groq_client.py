@@ -58,13 +58,15 @@ def model(kind: str = "chat") -> str:
 
 
 @lru_cache(maxsize=1)
-def client():
+def client(key_override: str | None = None):
     """Return a process-wide Groq client. Raises GroqNotConfigured."""
     try:
         from groq import Groq
     except ImportError as exc:  # pragma: no cover
         raise GroqNotConfigured("groq package is not installed") from exc
-    return Groq(api_key=api_key(), timeout=60.0)
+    if key_override is not None and key_override.strip().lower() in PLACEHOLDER_KEYS:
+        raise GroqNotConfigured("GROQ_API_KEY is not configured")
+    return Groq(api_key=key_override or api_key(), timeout=60.0)
 
 
 def reset() -> None:

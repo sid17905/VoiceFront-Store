@@ -1,0 +1,150 @@
+class VoiceFrontCopy {
+  const VoiceFrontCopy(this.locale);
+  final String locale;
+  String text(String key) =>
+      _labels[key]![switch (locale) {
+        'hi' => 1,
+        'mr' => 2,
+        _ => 0,
+      }];
+
+  static const _labels = <String, List<String>>{
+    'describe': [
+      'Describe your business',
+      'अपने व्यवसाय का वर्णन करें',
+      'तुमच्या व्यवसायाचे वर्णन करा',
+    ],
+    'send': ['Create draft', 'मसौदा बनाएँ', 'मसुदा तयार करा'],
+    'new': ['New draft', 'नया मसौदा', 'नवीन मसुदा'],
+    'record': ['Record audio', 'ऑडियो रिकॉर्ड करें', 'ऑडिओ रेकॉर्ड करा'],
+    'stop': ['Stop recording', 'रिकॉर्डिंग रोकें', 'रेकॉर्डिंग थांबवा'],
+    'transcript': [
+      'Review the transcript before sending.',
+      'भेजने से पहले प्रतिलेख जाँचें।',
+      'पाठवण्यापूर्वी लिप्यंतरण तपासा.',
+    ],
+    'microphone': [
+      'Allow microphone access or enter text.',
+      'माइक्रोफ़ोन की अनुमति दें या टेक्स्ट लिखें।',
+      'मायक्रोफोनला परवानगी द्या किंवा मजकूर लिहा.',
+    ],
+    'asrError': [
+      'Transcription failed. Try again or type instead.',
+      'प्रतिलेख नहीं बन सका। फिर कोशिश करें या टेक्स्ट लिखें।',
+      'लिप्यंतरण झाले नाही. पुन्हा प्रयत्न करा किंवा मजकूर लिहा.',
+    ],
+    'extract': [
+      'Reading shop details',
+      'दुकान की जानकारी पढ़ रहे हैं',
+      'दुकानाची माहिती वाचत आहे',
+    ],
+    'transcribe': [
+      'Transcribing audio',
+      'ऑडियो का प्रतिलेखन',
+      'ऑडिओचे लिप्यंतरण',
+    ],
+    'render': [
+      'Building preview',
+      'पूर्वावलोकन बन रहा है',
+      'पूर्वावलोकन तयार होत आहे',
+    ],
+    'review': [
+      'Review shop details',
+      'दुकान की जानकारी जाँचें',
+      'दुकानाची माहिती तपासा',
+    ],
+    'issues': [
+      'Confirm these details before generating',
+      'बनाने से पहले इन जानकारियों की पुष्टि करें',
+      'तयार करण्यापूर्वी ही माहिती तपासा',
+    ],
+    'fallback': [
+      'Offline draft. Review the details.',
+      'ऑफ़लाइन मसौदे की जानकारी जाँचें।',
+      'ऑफलाइन मसुद्यातील माहिती तपासा.',
+    ],
+    'shop_name': ['Shop name', 'दुकान का नाम', 'दुकानाचे नाव'],
+    'description': ['Description', 'विवरण', 'वर्णन'],
+    'category': ['Category', 'श्रेणी', 'श्रेणी'],
+    'food': ['Food', 'खाद्य पदार्थ', 'खाद्यपदार्थ'],
+    'apparel': ['Apparel', 'कपड़े', 'कपडे'],
+    'electronics': ['Electronics', 'इलेक्ट्रॉनिक्स', 'इलेक्ट्रॉनिक्स'],
+    'pharmacy': ['Pharmacy', 'दवा की दुकान', 'औषधांचे दुकान'],
+    'services': ['Services', 'सेवाएँ', 'सेवा'],
+    'products': [
+      'Products and services',
+      'उत्पाद और सेवाएँ',
+      'उत्पादने आणि सेवा',
+    ],
+    'product': ['Item name', 'वस्तु का नाम', 'वस्तूचे नाव'],
+    'price': ['Price', 'कीमत', 'किंमत'],
+    'currency': ['Currency', 'मुद्रा', 'चलन'],
+    'add': ['Add item', 'वस्तु जोड़ें', 'वस्तू जोडा'],
+    'remove': ['Remove', 'हटाएँ', 'काढा'],
+    'hours': ['Opening hours', 'खुलने का समय', 'उघडण्याची वेळ'],
+    'location': ['Address', 'पता', 'पत्ता'],
+    'city': ['City', 'शहर', 'शहर'],
+    'state': ['State', 'राज्य', 'राज्य'],
+    'pincode': ['Postal code', 'पिन कोड', 'पिन कोड'],
+    'contact': ['Contact details', 'संपर्क की जानकारी', 'संपर्काची माहिती'],
+    'phone': ['Phone', 'फ़ोन', 'फोन'],
+    'email': ['Email', 'ईमेल', 'ईमेल'],
+    'instagram': ['Instagram', 'Instagram', 'Instagram'],
+    'whatsapp': ['WhatsApp', 'WhatsApp', 'WhatsApp'],
+    'save': ['Save draft', 'मसौदा सहेजें', 'मसुदा जतन करा'],
+    'generate': [
+      'Generate preview',
+      'पूर्वावलोकन बनाएँ',
+      'पूर्वावलोकन तयार करा',
+    ],
+    'preview': ['Preview', 'पूर्वावलोकन', 'पूर्वावलोकन'],
+    'locale': ['Storefront language', 'स्टोर की भाषा', 'स्टोअरची भाषा'],
+    'appLanguage': [
+      'App and speech language',
+      'ऐप और बोलने की भाषा',
+      'ॲप आणि बोलण्याची भाषा',
+    ],
+    'edit': ['Edit', 'सुधारें', 'संपादित करा'],
+    'history': ['Storefront history', 'स्टोर का इतिहास', 'स्टोअरचा इतिहास'],
+    'audit': ['Run QA', 'गुणवत्ता जाँचें', 'गुणवत्ता तपासा'],
+    'auditing': [
+      'Checking quality',
+      'गुणवत्ता की जाँच हो रही है',
+      'गुणवत्ता तपासत आहे',
+    ],
+    'pending': [
+      'QA pending',
+      'गुणवत्ता जाँच बाकी है',
+      'गुणवत्ता तपासणी बाकी आहे',
+    ],
+    'unavailable': [
+      'QA unavailable',
+      'गुणवत्ता की जाँच उपलब्ध नहीं',
+      'गुणवत्ता तपासणी उपलब्ध नाही',
+    ],
+    'passed': ['QA passed', 'गुणवत्ता जाँच पूरी', 'गुणवत्ता तपासणी उत्तीर्ण'],
+    'failed': [
+      'QA found critical issues',
+      'जाँच में गंभीर समस्याएँ मिलीं',
+      'तपासणीत गंभीर समस्या आढळल्या',
+    ],
+    'findings': ['Findings', 'समस्याएँ', 'आढळलेल्या समस्या'],
+    'repair': ['Try repairs', 'मरम्मत आज़माएँ', 'दुरुस्ती करून पाहा'],
+    'publish': ['Publish', 'प्रकाशित करें', 'प्रकाशित करा'],
+    'published': ['Published', 'प्रकाशित', 'प्रकाशित'],
+    'error': [
+      'Request failed. Try again.',
+      'अनुरोध विफल रहा। फिर कोशिश करें।',
+      'विनंती अयशस्वी झाली. पुन्हा प्रयत्न करा.',
+    ],
+    'storage': [
+      'Draft storage is unavailable.',
+      'मसौदा सहेजना उपलब्ध नहीं है।',
+      'मसुदा जतन करता आला नाही.',
+    ],
+    'cancel': ['Cancel', 'रद्द करें', 'रद्द करा'],
+    'key': ['Operator key', 'ऑपरेटर कुंजी', 'ऑपरेटर की'],
+    'mobile': ['Mobile', 'मोबाइल', 'मोबाईल'],
+    'desktop': ['Desktop', 'डेस्कटॉप', 'डेस्कटॉप'],
+  };
+}
