@@ -75,3 +75,4 @@ docs/state.json
 qa_history.db
 services/qa-service/node_modules/
 /.voicefront/
+branches/

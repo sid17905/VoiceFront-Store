@@ -142,12 +142,15 @@ async def transcribe_audio(
     if not file_bytes:
         raise AsrUnavailable("empty audio payload")
 
-    from tenacity import (
-        retry,
-        retry_if_exception_type,
-        stop_after_attempt,
-        wait_exponential,
-    )
+    try:
+        from tenacity import (
+            retry,
+            retry_if_exception_type,
+            stop_after_attempt,
+            wait_exponential,
+        )
+    except ImportError as exc:  # pragma: no cover
+        raise AsrUnavailable("tenacity package is not installed") from exc
 
     try:
         from groq import APIConnectionError, APITimeoutError, RateLimitError

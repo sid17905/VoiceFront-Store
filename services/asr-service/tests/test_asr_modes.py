@@ -116,6 +116,15 @@ def test_live_mode_never_returns_canned_text(monkeypatch):
     assert "Tony's Pizza Kitchen" not in r.text
 
 
+def test_live_mode_missing_tenacity_is_503(monkeypatch):
+    monkeypatch.setenv("ASR_MODE", "live")
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setitem(sys.modules, "tenacity", None)
+    r = post(WAV, params={"language": "en"})
+    assert r.status_code == 503
+    assert r.json()["error_code"] == "ASR_UPSTREAM_UNAVAILABLE"
+
+
 def test_rejects_non_audio_payload(monkeypatch):
     monkeypatch.setenv("ASR_MODE", "simulator")
     r = post(b"this is not audio at all, really", name="x.wav")
