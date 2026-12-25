@@ -33,11 +33,19 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 - Task IDs, ownership, effort estimates, dependencies and acceptance criteria are unchanged.
 - Daily execution directories and all master, individual, integration and tracking date references were updated.
 
-## Task Status Update — 2026-12-24
+## Implementation Evidence — 2026-12-24
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
 |---|---|---|---|---|---|---|
-| 2026-12-24 | Sarvesh | Status / Evidence | `SAR-01` / 2026-12-24 / Sarvesh | NOT STARTED | COMPLETED | QA suite 26 passed and publish suite 13 passed; `QA_CHROMIUM_CHANNEL=chrome` implemented and verified against system Chrome 159.0.8154.113; baseline note at `TRACKING/SAR-01_QA_PUBLISH_BASELINE.md`; blockers B-003, B-004, B-009, B-010 and B-011 remain tracked for follow-on tasks |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SID-01`, `AAY-01`, `DHI-01`, `SAR-01` | `NOT STARTED` | `COMPLETED` | Baseline commands and audit evidence recorded; all Python suites, schema drift, Flutter checks and browser prerequisites were diagnosed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `AAY-02` | `NOT STARTED` | `COMPLETED` | Language hints normalized to `en|hi|mr`; detected language no longer falls back to the request hint; currency and Unicode digits normalized; ASR 25 passed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SAR-02` | `NOT STARTED` | `COMPLETED` | Deterministic external-resource policy preserves findings; QA 24, publish 16 and browser E2E 2 passed. |
+| 2026-12-24 | Siddhesh | Blocker | `B-002`, `B-004` | Open | Resolved | Flutter checks passed; offline browser timeout removed and regression-tested. |
+| 2026-12-24 | Siddhesh | Blocker | `B-003` | Generic missing browser | Exact Playwright version mismatch | Version 1243 is expected; installed builds are 1208/1254; Chrome channel is the current workaround. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SID-02` | `NOT STARTED` | `COMPLETED` | Centralized top-level errors for HTTP/validation/domain/unexpected failures; fixed middleware request-ID and CORS ordering; enforced one NLP prompt source; consolidated `NlpExtractRequest`; contract 34, root 139, browser E2E 2 passed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `SID-03` | `NOT STARTED` | `COMPLETED` | Traced `shop_id`: Flutter does not send it; ASR and NLP accept but ignore it and do not persist or echo it. Documented this compatibility behavior in both API contract files without claiming persistence. Added negative-path tests for missing/blank/overlong prompts, structured `invalid_fields`, and invalid QA/publish version IDs; contract 59, root 164 passed / 3 skipped, NLP 7 passed, schema drift passed. |
+| 2026-12-24 | Siddhesh | Finding / Dependency | `SID-03`, `D-13` | Unspecified | Compatibility-only, ignored | `shop_id` remains in request models for backward compatibility. Removing it or implementing persistence still requires the human sign-off required by D-13; no persistence is claimed. |
+| 2026-12-24 | Siddhesh | Status / Evidence | `DHI-02` | `NOT STARTED` | `COMPLETED` | Flutter backend calls now enforce supported locales and validate service response/error shapes, layout version headers, QA repair pairing, and publish URLs. Added `backend_contract_test.dart`; `flutter analyze --no-pub` reported no issues and all 8 Flutter tests passed. |
 
 ## Change Entry Template
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 
 
 def normalize_transcript(text: str) -> str:
@@ -8,13 +9,18 @@ def normalize_transcript(text: str) -> str:
     if not text:
         return ""
 
-    # Replace multiple whitespaces
-    cleaned = re.sub(r"\s+", " ", text).strip()
+    cleaned = "".join(
+        str(unicodedata.decimal(char)) if char.isdecimal() else char
+        for char in text
+    )
 
-    # Standardize currency expressions
-    cleaned = re.sub(r"\b(?:rupees|rs\.?|inr)\b", "Rs", cleaned, flags=re.IGNORECASE)
+    # Normalize the currency label without changing the numeric amount.
+    cleaned = re.sub(r"₹\s*", "Rs ", cleaned)
+    cleaned = re.sub(
+        r"\b(?:rupees|inr)\b|\brs\.?",
+        "Rs ",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
 
-    # Standardize common phone patterns
-    cleaned = re.sub(r"(\d{5})\s*(\d{5})", r"\1\2", cleaned)
-
-    return cleaned
+    return re.sub(r"\s+", " ", cleaned).strip()

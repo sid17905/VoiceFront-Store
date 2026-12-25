@@ -60,4 +60,26 @@ def test_asr_live_without_key_is_503(monkeypatch):
         files={"audio_file": ("a.wav", io.BytesIO(WAV), "audio/wav")},
     )
     assert r.status_code == 503
-    assert r.json()["detail"]["error_code"] == "ASR_UPSTREAM_UNAVAILABLE"
+    body = r.json()
+    assert set(body) == {"error_code", "message"}
+    assert body["error_code"] == "ASR_UPSTREAM_UNAVAILABLE"
+    assert body["message"]
+
+
+def test_asr_accepts_optional_shop_id_without_using_or_echoing_it(monkeypatch):
+    monkeypatch.setenv("ASR_MODE", "simulator")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    client = load_app("asr-service")
+    baseline = client.post(
+        "/v1/asr/transcribe",
+        files={"audio_file": ("a.wav", io.BytesIO(WAV), "audio/wav")},
+    )
+    with_shop_id = client.post(
+        "/v1/asr/transcribe",
+        data={"shop_id": "compatibility-only-shop-id"},
+        files={"audio_file": ("a.wav", io.BytesIO(WAV), "audio/wav")},
+    )
+    assert baseline.status_code == 200
+    assert with_shop_id.status_code == 200
+    assert with_shop_id.json() == baseline.json()
+    assert "shop_id" not in with_shop_id.json()

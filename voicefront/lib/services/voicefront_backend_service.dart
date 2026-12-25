@@ -1,170 +1,309 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 
-/// Thrown when a backend call fails. The UI must show this rather than
-/// silently substituting invented content.
 class BackendException implements Exception {
-  final String message;
-  final int? statusCode;
-  BackendException(this.message, [this.statusCode]);
+  const BackendException(this.statusCode, {this.errorCode, this.message});
+  final int statusCode;
+  final String? errorCode;
+  final String? message;
+}
 
-  @override
-  String toString() => statusCode == null ? message : '$message (HTTP $statusCode)';
+class RenderedPage {
+  const RenderedPage(this.version, this.html);
+  final String version;
+  final String html;
+}
+
+class AuditResult {
+  const AuditResult(this.report, this.repairedPage);
+  final Map<String, dynamic> report;
+  final RenderedPage? repairedPage;
 }
 
 class VoiceFrontBackendService {
-  /// Host is injectable so a physical device or another machine can be used:
-  ///   flutter run --dart-define=API_HOST=192.168.1.5
-  /// Defaults to the Android emulator's alias for the host loopback.
-  static const String _host = String.fromEnvironment('API_HOST', defaultValue: '10.0.2.2');
+  static const supportedLocales = {'en', 'hi', 'mr'};
+  static const _host = String.fromEnvironment(
+    'API_HOST',
+    defaultValue: '10.0.2.2',
+  );
+  static const _scheme = String.fromEnvironment(
+    'API_SCHEME',
+    defaultValue: 'http',
+  );
 
-  static const String nlpBaseUrl = 'http://$_host:8002';
-  static const String layoutBaseUrl = 'http://$_host:8003';
-  static const String qaBaseUrl = 'http://$_host:8004';
-  static const String publishBaseUrl = 'http://$_host:8005';
+  static Uri _uri(int port, String path) =>
+      Uri(scheme: _scheme, host: _host, port: port, path: path);
 
-  static const Duration _nlpTimeout = Duration(seconds: 30);
-  static const Duration _layoutTimeout = Duration(seconds: 30);
-  static const Duration _qaTimeout = Duration(seconds: 120);
+  static BackendException _errorFromResponse(http.Response response) {
+    String? errorCode;
+    String? message;
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) {
+        final code = decoded['error_code'];
+        final detail = decoded['message'];
+        if (code is String && code.isNotEmpty) errorCode = code;
+        if (detail is String && detail.isNotEmpty) message = detail;
+      }
+    } catch (_) {
+      // Invalid error JSON must not hide the original HTTP status.
+    }
+    return BackendException(
+      response.statusCode,
+      errorCode: errorCode,
+      message: message,
+    );
+  }
 
-  static final _nameRe = RegExp(r"(?:called|named)\s+([A-Za-z0-9\s&']+?)(?:\.|,|$|and|\n|in\b)",
-      caseSensitive: false);
-  static final _priceRe = RegExp(
-      r'(?:for|at|costs?|price|rs\.?|inr)\s*(?:rs\.?|inr)?\s*(\d+(?:\.\d+)?)',
-      caseSensitive: false);
-  static final _cityRe = RegExp(r'\bin\s+([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)', caseSensitive: false);
+  static Map<String, dynamic> _decode(http.Response response) {
+    if (response.statusCode != 200) throw _errorFromResponse(response);
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {
+      // Fall through to the explicit malformed-response error.
+    }
+    throw const BackendException(
+      502,
+      errorCode: 'INVALID_RESPONSE',
+      message: 'The service returned an invalid JSON response.',
+    );
+  }
 
-  static Future<Map<String, dynamic>> _postJson(
-    String url,
-    Map<String, dynamic> body,
-    Duration timeout,
+  static String _normalizeLocale(String locale) {
+    final code = locale.trim().toLowerCase().split(RegExp('[-_]')).first;
+    if (supportedLocales.contains(code)) return code;
+    throw const BackendException(
+      400,
+      errorCode: 'CLIENT_UNSUPPORTED_LANGUAGE',
+      message: 'Only English, Hindi, and Marathi are supported.',
+    );
+  }
+
+  static Future<http.Response> _post(
+    int port,
+    String path,
+    Map<String, dynamic> data,
+    String requestId, {
+    Duration timeout = const Duration(seconds: 30),
+    Map<String, String> headers = const {},
+  }) => http
+      .post(
+        _uri(port, path),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Request-ID': requestId,
+          ...headers,
+        },
+        body: jsonEncode(data),
+      )
+      .timeout(timeout);
+
+  static Future<String> transcribe(
+    Uint8List audio,
+    String locale,
+    String requestId,
   ) async {
-    final response = await http
-        .post(
-          Uri.parse(url),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode(body),
-        )
-        .timeout(timeout);
-
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body) as Map<String, dynamic>;
+    final language = _normalizeLocale(locale);
+    final request =
+        http.MultipartRequest('POST', _uri(8001, '/v1/asr/transcribe'))
+          ..fields['language'] = language
+          ..headers['X-Request-ID'] = requestId
+          ..files.add(
+            http.MultipartFile.fromBytes(
+              'audio_file',
+              audio,
+              filename: 'recording.wav',
+              contentType: MediaType('audio', 'wav'),
+            ),
+          );
+    final response = await (() async {
+      final sent = await request.send();
+      return http.Response.fromStream(sent);
+    })().timeout(const Duration(seconds: 50));
+    final body = _decode(response);
+    if (body['mode'] != 'live') {
+      final warning = body['warning'];
+      throw BackendException(
+        503,
+        errorCode: body['mode'] == 'simulator'
+            ? 'ASR_SIMULATOR_MODE'
+            : 'ASR_INVALID_RESPONSE',
+        message: warning is String && warning.isNotEmpty
+            ? warning
+            : 'Live transcription is unavailable.',
+      );
     }
-    throw BackendException('Request failed: ${response.body}', response.statusCode);
+    final transcript = body['transcript'];
+    if (transcript is! String) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The ASR response did not contain a transcript.',
+      );
+    }
+    if (transcript.trim().isEmpty) throw const BackendException(422);
+    return transcript;
   }
 
-  /// Calls NLP. Throws BackendException on failure — there is no client-side
-  /// guess. The previous implementation fabricated a shop name, price and phone
-  /// number whenever the backend was unreachable, which produced pages that
-  /// looked real but contained invented data.
-  static Future<Map<String, dynamic>> extractStorefront(String prompt) async {
-    final json = await _postJson(
-      '$nlpBaseUrl/v1/nlp/extract',
-      {'prompt': prompt},
-      _nlpTimeout,
-    );
-    final spec = json['storefront_spec'];
-    if (spec is! Map<String, dynamic>) {
-      throw BackendException('Malformed NLP response');
-    }
-    return json;
-  }
-
-  static dynamic _stripNulls(dynamic v) {
-    if (v is Map) {
-      return {for (final e in v.entries) if (e.value != null) e.key: _stripNulls(e.value)};
-    }
-    if (v is List) return v.map(_stripNulls).toList();
-    return v;
-  }
-
-  static Future<Map<String, dynamic>> generateLayout(
-    Map<String, dynamic> storefrontSpec,
-    String category,
+  static Future<Map<String, dynamic>> extractStorefront(
+    String prompt,
+    String locale,
+    String requestId,
   ) async {
-    final payload = Map<String, dynamic>.from(_stripNulls(storefrontSpec) as Map);
-    payload['category'] = category;
-    final json = await _postJson(
-      '$layoutBaseUrl/v1/layout/generate',
-      payload,
-      _layoutTimeout,
+    final language = _normalizeLocale(locale);
+    final body = _decode(
+      await _post(8002, '/v1/nlp/extract', {
+        'prompt': prompt,
+        'language': language,
+      }, requestId),
     );
-    if (json['html'] is! String) {
-      throw BackendException('Malformed layout response');
+    if (body['storefront_spec'] is! Map<String, dynamic>) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The NLP response did not contain a storefront spec.',
+      );
     }
-    return json;
+    final invalid = body['invalid_fields'];
+    if (invalid != null && invalid is! List) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The NLP response contained malformed invalid fields.',
+      );
+    }
+    if (invalid is List) {
+      for (final item in invalid) {
+        if (item is! Map<String, dynamic> ||
+            item['field'] is! String ||
+            item['reason'] is! String) {
+          throw const BackendException(
+            502,
+            errorCode: 'INVALID_RESPONSE',
+            message: 'The NLP response contained malformed invalid fields.',
+          );
+        }
+      }
+    }
+    return body;
   }
 
-  /// Runs QA against the generated HTML. Returns the qa_report map.
-  static Future<Map<String, dynamic>> runQa(String html) async {
-    final json = await _postJson(
-      '$qaBaseUrl/v1/qa/run',
-      {'html': html, 'auto_repair': false},
-      _qaTimeout,
+  static Future<RenderedPage> generateLayout(
+    Map<String, dynamic> spec,
+    String locale,
+    String requestId,
+  ) async {
+    final language = _normalizeLocale(locale);
+    final response = await _post(
+      8003,
+      '/v1/layout/generate',
+      spec,
+      requestId,
+      headers: {'Accept-Language': language},
     );
-    final report = json['qa_report'];
-    if (report is! Map<String, dynamic>) {
-      throw BackendException('Malformed QA response');
+    final body = _decode(response);
+    final version = response.headers['x-storefront-version']?.trim();
+    final html = body['html'];
+    if (version == null || version.isEmpty || html is! String) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The layout response was missing its version or HTML.',
+      );
     }
-    return report;
+    return RenderedPage(version, html);
   }
 
-  /// Publishes a previously rendered bundle. Returns the live URL.
-  static Future<String> publish(String versionId, {String? apiKey}) async {
-    final response = await http
-        .post(
-          Uri.parse('$publishBaseUrl/v1/publish'),
-          headers: {
-            'Content-Type': 'application/json',
-            if (apiKey != null && apiKey.isNotEmpty) 'X-API-Key': apiKey,
-          },
-          body: jsonEncode({'version_id': versionId}),
-        )
-        .timeout(_layoutTimeout);
-
-    if (response.statusCode == 200) {
-      return (jsonDecode(response.body) as Map<String, dynamic>)['live_url'] as String;
+  static Future<AuditResult> runQa(
+    String version,
+    String requestId, {
+    bool repair = false,
+  }) async {
+    final response = await _post(
+      8004,
+      '/v1/qa/run',
+      {'version_id': version, 'auto_repair': repair},
+      requestId,
+      timeout: const Duration(seconds: 120),
+    );
+    final body = _decode(response);
+    final report = body['qa_report'];
+    final status = body['status'];
+    if (report is! Map<String, dynamic> ||
+        status is! String ||
+        !const {'PASSED', 'REPAIRED', 'FAILED'}.contains(status)) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The QA response did not match the report contract.',
+      );
     }
-    throw BackendException('Publish failed', response.statusCode);
+    final critical = report['critical_violations'];
+    if (critical is! int ||
+        critical < 0 ||
+        report['passed'] is! bool ||
+        report['passed'] != (critical == 0)) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The QA response did not match the report contract.',
+      );
+    }
+    final repairId = response.headers['x-storefront-version']?.trim();
+    final html = body['repaired_html'];
+    if (html != null && html is! String) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The QA response contained invalid repaired HTML.',
+      );
+    }
+    final hasRepairId = repairId != null && repairId.isNotEmpty;
+    final hasRepairedHtml = html is String && html.isNotEmpty;
+    if (hasRepairId != hasRepairedHtml) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The QA repair version and HTML did not match.',
+      );
+    }
+    return AuditResult(
+      report,
+      hasRepairId ? RenderedPage(repairId, html as String) : null,
+    );
   }
 
-  // --- Offline heuristics retained for tests and for the sample-prompt UI. ---
-  // They are NOT used to substitute for a failed backend call.
-
-  static String extractShopName(String prompt) {
-    final m = _nameRe.firstMatch(prompt);
-    if (m != null) return m.group(1)!.trim();
-    final words = prompt.trim().split(RegExp(r'\s+'));
-    if (words.length >= 2) return '${words[0]} ${words[1]}';
-    return 'My Store';
+  static Future<String> publish(
+    String version,
+    String requestId, {
+    String? apiKey,
+  }) async {
+    if (apiKey != null &&
+        _scheme != 'https' &&
+        !const {'10.0.2.2', '127.0.0.1', 'localhost'}.contains(_host)) {
+      throw const BackendException(403);
+    }
+    final response = await _post(
+      8005,
+      '/v1/publish',
+      {'version_id': version},
+      requestId,
+      headers: {if (apiKey != null && apiKey.isNotEmpty) 'X-API-Key': apiKey},
+      timeout: const Duration(seconds: 190),
+    );
+    final liveUrl = _decode(response)['live_url'];
+    if (liveUrl is! String || liveUrl.trim().isEmpty) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The publish response did not contain a live URL.',
+      );
+    }
+    return liveUrl;
   }
-
-  static double? extractPrice(String prompt) {
-    final m = _priceRe.firstMatch(prompt);
-    return m == null ? null : double.tryParse(m.group(1)!);
-  }
-
-  static String extractCity(String prompt) => _cityRe.firstMatch(prompt)?.group(1)?.trim() ?? '';
-
-  static String detectCategory(String prompt) {
-    final lower = prompt.toLowerCase();
-    if (RegExp(r'food|restaurant|cafe|coffee|bakery|pizza|biryani|kitchen|sweet').hasMatch(lower)) {
-      return 'food';
-    }
-    if (RegExp(r'cloth|apparel|wear|shirt|dress|boutique|fashion|saree').hasMatch(lower)) {
-      return 'apparel';
-    }
-    if (RegExp(r'electronic|mobile|laptop|phone|gadget|charger|tv').hasMatch(lower)) {
-      return 'electronics';
-    }
-    if (RegExp(r'pharma|chemist|medicine|drug|healthcare|medical|clinic').hasMatch(lower)) {
-      return 'pharmacy';
-    }
-    return 'services';
-  }
-
-  static void logFailure(Object error) => debugPrint('VoiceFront backend: $error');
 }

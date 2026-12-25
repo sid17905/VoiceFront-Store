@@ -24,9 +24,9 @@ from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
-from markupsafe import Markup
+from markupsafe import Markup, escape
 
-from core.palette_engine import Palette, vary_palette
+from core.palette_engine import Palette, readable_palette, vary_palette
 
 logger = logging.getLogger(__name__)
 
@@ -101,19 +101,20 @@ def _resolve_image_url(product_name: str, category: str) -> str:
 
 
 
-def _price_display(value: Any, currency: str = "INR") -> str:
+def _price_display(value: Any, currency: str = "INR", ask_price: str = "Ask for price") -> str:
     """Format a price without ever raising.
 
     `ProductItem.price` is `float | str | None`; the templates previously did
     `"%.0f" | format(product.price)`, which raises on None and on string prices.
     """
     if value is None or value == "":
-        return "Ask for price"
+        return ask_price
     if isinstance(value, bool):
         return str(value)
     if isinstance(value, (int, float)):
         symbol = {"INR": "₹", "USD": "$", "EUR": "€", "GBP": "£"}.get(currency, f"{currency} ")
-        return f"{symbol}{value:,.0f}"
+        precision = 0 if value % 1 == 0 else 2
+        return f"{symbol}{value:,.{precision}f}"
     return str(value)
 
 
@@ -149,7 +150,10 @@ def _placeholder_svg(label: str, color: str = "#64748b") -> str:
     return "data:image/svg+xml;charset=utf-8," + quote(svg)
 
 
-def _build_context(spec: dict[str, Any], palette: Palette) -> dict[str, Any]:
+def _build_context(spec: dict[str, Any], palette: Palette, locale: str = "en") -> dict[str, Any]:
+    from core.labels import labels_for
+
+    labels = labels_for(locale)
     category = spec.get("category", "services")
 
     # Local, self-contained hero image. No third-party request from a
@@ -157,9 +161,11 @@ def _build_context(spec: dict[str, Any], palette: Palette) -> dict[str, Any]:
     hero_image = _placeholder_svg(spec.get("shop_name", "Store"), palette.primary)
 
     products = []
-    for p in (spec.get("products") or _suggested_products(category)):
+    for p in (spec.get("products") or []):
         p_copy = dict(p)
-        p_copy["price_display"] = _price_display(p.get("price"), p.get("currency", "INR"))
+        p_copy["price_display"] = _price_display(
+            p.get("price"), p.get("currency", "INR"), labels["ask_price"],
+        )
         p_copy["thumbnail"] = (
             p.get("image_url")
             or _icon_svg(p.get("name", "Item"), palette.secondary, category)
@@ -171,6 +177,9 @@ def _build_context(spec: dict[str, Any], palette: Palette) -> dict[str, Any]:
 
     return {
         "shop_name": spec["shop_name"],
+        "locale": locale,
+        "labels": labels,
+        "has_contact": bool(whatsapp or contact.get("phone") or _location_display(spec.get("location"))),
         "category": category,
         "description": spec.get("description", ""),
         "products": products,
@@ -240,6 +249,8 @@ def render(
     template_id: str,
     spec: dict[str, Any],
     palette: Palette,
+    *,
+    locale: str = "en",
 ) -> str:
     """Render a category template, falling back to the generic shell.
 
@@ -248,11 +259,14 @@ def render(
     """
     from jinja2 import TemplateError
 
-    palette = vary_palette(palette, str(spec.get('shop_name', '')))
-    ctx = _build_context(spec, palette)
+    palette = readable_palette(vary_palette(palette, str(spec.get('shop_name', ''))))
+    ctx = _build_context(spec, palette, locale)
     template_ctx = {
         "shop_name": ctx["shop_name"],
         "category": ctx["category"],
+        "locale": ctx["locale"],
+        "labels": ctx["labels"],
+        "has_contact": ctx["has_contact"],
         "description": ctx["description"],
         "products": ctx["products"],
         "hours": ctx["hours"],
@@ -297,7 +311,7 @@ def render_components(
     if not components or any(v is None for v in components.values()):
         return render(spec.get("category", "services"), spec, palette)
 
-    palette = vary_palette(palette, str(spec.get('shop_name', '')))
+    palette = readable_palette(vary_palette(palette, str(spec.get('shop_name', ''))))
     ctx = _build_context(spec, palette)
     ctx["colors"] = {
         "primary": palette.primary,
@@ -321,9 +335,9 @@ def render_components(
     page = (
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-        f"<title>{ctx['shop_name']}</title>{ctx['json_ld']}</head><body>"
+        f"<title>{escape(ctx['shop_name'])}</title>{ctx['json_ld']}</head><body><main>"
         + "".join(sections)
-        + "</body></html>"
+        + "</main></body></html>"
     )
     return page
 

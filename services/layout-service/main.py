@@ -6,6 +6,7 @@ from routers.generate import router as generate_router
 from routers.scrape import router as scrape_router
 from common_utils.security import SecurityMiddleware
 from common_utils.service_app import create_app
+from common_utils.bundles import VERSION_HEADER
 
 def _health_extra() -> dict:
     templates = Path(__file__).resolve().parent / "templates"
@@ -16,7 +17,10 @@ def _health_extra() -> dict:
     }
 
 
-app = create_app("layout-service", "2.0.0", health_extra=_health_extra)
-app.add_middleware(SecurityMiddleware)
+app = create_app(
+    "layout-service", "2.0.0", health_extra=_health_extra,
+    expose_headers=(VERSION_HEADER,),
+    security_middleware=SecurityMiddleware,
+)
 app.include_router(generate_router, prefix="/v1/layout", tags=["layout"])
 app.include_router(scrape_router, prefix="/v1/layout", tags=["scrape"])

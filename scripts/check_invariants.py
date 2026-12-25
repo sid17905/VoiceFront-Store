@@ -136,8 +136,8 @@ def template_page():
         if t.name.startswith("_"):
             continue
         text = t.read_text(encoding="utf-8", errors="ignore")
-        if 'lang="en"' not in text:
-            problems.append(f"{t.name}: missing lang=\"en\"")
+        if 'lang="{{ locale }}"' not in text and 'lang="en"' not in text:
+            problems.append(f"{t.name}: missing document language")
         if "raw_text" in text:
             problems.append(f"{t.name}: uses removed field location.raw_text")
         if "format(product.price)" in text:

@@ -12,6 +12,8 @@ def _health_extra() -> dict:
     }
 
 
-app = create_app("nlp-service", "2.0.0", health_extra=_health_extra)
-app.add_middleware(SecurityMiddleware)
+app = create_app(
+    "nlp-service", "2.0.0", health_extra=_health_extra,
+    security_middleware=SecurityMiddleware,
+)
 app.include_router(extract_router, prefix="/v1/nlp", tags=["nlp"])

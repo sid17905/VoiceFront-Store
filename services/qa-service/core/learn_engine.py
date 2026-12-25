@@ -1,50 +1,68 @@
-"""
-services/qa-service/core/learn_engine.py
-
-L5 LEARN phase (Architect.md). Real logic: every *successfully applied* repair
-(verified by re-running DETECT on the patched section, per flow.md's loop 2)
-gets CodeBERT-embedded and written into the FAISS index (IndexFlatIP, data.md
-Sec 4). This is the entire continual-learning loop for the MVP -- rule
-accumulation, not model fine-tuning (Architect.md's cross-cutting note; say
-this precisely if a panel member probes it).
-
-State ownership (flow.md): this file is the ONLY writer to the FAISS index --
-no other service touches it, even for reads.
-
-PHASE 1 SCOPE (person_d_qa_publish.md): no-op stub. There's nothing to learn
-from yet -- repair_engine.py doesn't repair anything until Phase 4, and the
-FAISS index itself doesn't exist until then either.
-
-Naming: vectorize_rule() (common_references.md).
-"""
+"""Persist verified, reusable repair patterns using the existing QA SQLite file."""
 
 from __future__ import annotations
 
+import hashlib
+import sqlite3
+
+from bs4 import BeautifulSoup
+
 from core.detect_engine import Violation
+from core.history import _connect, record_fix
+from core.repair_engine import FIXERS
+
+PATCH_REVISION = "1"
+
+
+def _signature(html: str) -> str:
+    document = BeautifulSoup(html, "html.parser")
+    # Only structure is stored. Page copy and personal data are omitted.
+    tags = ",".join(str(tag.name) for tag in document.find_all())
+    return hashlib.sha256(f"{PATCH_REVISION}:{tags}".encode()).hexdigest()
+
+
+def _patterns(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        "CREATE TABLE IF NOT EXISTS verified_patches ("
+        "signature TEXT NOT NULL, rule_id TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0,"
+        "PRIMARY KEY (signature, rule_id))"
+    )
+
+
+def recalled_patches(html: str, rules: set[str]) -> set[str]:
+    try:
+        with _connect() as connection:
+            _patterns(connection)
+            rows = connection.execute(
+                "SELECT rule_id FROM verified_patches WHERE signature = ?", (_signature(html),),
+            )
+            return {row[0] for row in rows if row[0] in rules and row[0] in FIXERS}
+    except sqlite3.Error:
+        return set()
+
+
+def learn_patch(html: str, rule_id: str, source: str) -> None:
+    if rule_id not in FIXERS:
+        return
+    try:
+        with _connect() as connection:
+            _patterns(connection)
+            connection.execute(
+                "INSERT INTO verified_patches (signature, rule_id, uses) VALUES (?, ?, ?) "
+                "ON CONFLICT(signature, rule_id) DO UPDATE SET uses = uses + excluded.uses",
+                (_signature(html), rule_id, int(source == "reused")),
+            )
+    except sqlite3.Error:
+        return
+    record_fix(rule_id, source)
 
 
 def vectorize_rule(repaired_violation: Violation) -> None:
-    """
-    PHASE 1: no-op. Confirmed-repaired violations aren't a thing yet in this
-    phase, so this function is never meaningfully called -- it exists so
-    routers/qa.py's wiring (sort -> detect -> repair -> learn) doesn't need
-    to change shape once Phase 4 lands.
-
-    PHASE 4 TODO (procedure_plan.md step 68):
-      1. Confirm the violation actually carries a survived-re-detection repair
-         (repair_source set, and a re-run of detect_engine.py on the patched
-         section no longer reports it).
-      2. Embed the patch (CodeBERT, ~125M params -- CPU-workable, see
-         hardware.md's note on Person D's machine specifically).
-      3. Write {rule_id, violation_type, patch_diff, times_reused, created_at}
-         into the FAISS index at QA_FAISS_INDEX_PATH.
-      4. Never write a repair that wasn't confirmed -- failed repairs are
-         dropped here, not retried into the index (flow.md).
-    """
-    return None
+    """Record a confirmed legacy result when no document fingerprint is available."""
+    if repaired_violation.was_repaired and repaired_violation.rule_id in FIXERS:
+        record_fix(repaired_violation.rule_id, repaired_violation.repair_source or "deterministic")
 
 
 def vectorize_rules(repaired_violations: list[Violation]) -> None:
-    """Batch wrapper -- Phase 1: no-op for every item."""
-    for v in repaired_violations:
-        vectorize_rule(v)
+    for violation in repaired_violations:
+        vectorize_rule(violation)

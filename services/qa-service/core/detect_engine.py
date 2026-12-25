@@ -47,8 +47,12 @@ CHROMIUM_CHANNEL_ENV = "QA_CHROMIUM_CHANNEL"
 # node_modules convention) so the raw JS can be injected into the Playwright page
 # without a network call at render time -- keeps DETECT fast and offline-safe.
 AXE_CORE_JS_PATH = (
-    Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.min.js"
+    Path(os.environ["QA_AXE_CORE_PATH"])
+    if "QA_AXE_CORE_PATH" in os.environ
+    else Path(__file__).resolve().parents[1] / "node_modules" / "axe-core" / "axe.min.js"
 )
+
+INLINE_RESOURCE_PREFIXES = ("about:", "blob:", "data:")
 
 
 @dataclass
@@ -164,6 +168,15 @@ _CUSTOM_CHECK_JS = {
     "viewport_meta_present": """
         () => !document.querySelector('meta[name="viewport"]')
     """,
+    "no_broken_storefront_actions": """
+        () => Array.from(document.querySelectorAll('a[href]')).some(link => {
+          const href = link.getAttribute('href').trim();
+          if (href.startsWith('#')) return !document.getElementById(href.slice(1));
+          if (href.startsWith('tel:')) return !/^tel:\\+?\\d{7,15}$/.test(href);
+          if (href.startsWith('https://wa.me/')) return !/^https:\\/\\/wa\\.me\\/\\d{7,15}$/.test(href);
+          return false;
+        })
+    """,
     "focus_indicator_not_removed": """
         () => {
           // getComputedStyle(el, ':focus') cannot observe pseudo-class state.
@@ -228,6 +241,20 @@ def _run_custom_checks(page, rules: list[dict], console_errors: list[str]) -> li
     return found
 
 
+def _install_resource_policy(page, blocked_resources: list[str]) -> None:
+    """Keep audits offline-safe while making every blocked resource visible."""
+
+    def handle(route) -> None:
+        url = route.request.url
+        if url.lower().startswith(INLINE_RESOURCE_PREFIXES):
+            route.continue_()
+            return
+        blocked_resources.append(url)
+        route.abort()
+
+    page.route("**/*", handle)
+
+
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
@@ -249,6 +276,8 @@ def detect_violations(
     html_content: str,
     viewport_widths: list[int] | None = None,
     rules_dir: str | Path = DEFAULT_RULES_DIR,
+    *,
+    rules: list[dict] | None = None,
 ) -> list[Violation]:
     """
     Render `html_content` at each viewport width and check it against every
@@ -260,7 +289,7 @@ def detect_violations(
     repair_engine.py. This function only detects.
     """
     viewport_widths = viewport_widths or DEFAULT_VIEWPORT_WIDTHS
-    rules = load_rules(rules_dir)
+    rules = load_rules(rules_dir) if rules is None else rules
     all_violations: list[Violation] = []
 
     try:
@@ -270,13 +299,20 @@ def detect_violations(
                 for width in viewport_widths:
                     page = browser.new_page(viewport={"width": width, "height": VIEWPORT_HEIGHT})
                     console_errors: list[str] = []
+                    blocked_resources: list[str] = []
                     page.on("console", lambda msg: console_errors.append(msg.text) if msg.type == "error" else None)
                     page.on("pageerror", lambda exc: console_errors.append(str(exc)))
+                    _install_resource_policy(page, blocked_resources)
 
-                    page.set_content(html_content, wait_until="load")
+                    page.set_content(html_content, wait_until="load", timeout=12_000)
 
                     axe_hits = _run_axe(page, rules)
-                    custom_hits = _run_custom_checks(page, rules, console_errors)
+                    resource_errors = [
+                        f"Blocked external resource: {url}" for url in blocked_resources[:5]
+                    ]
+                    custom_hits = _run_custom_checks(
+                        page, rules, console_errors + resource_errors
+                    )
 
                     for hit in axe_hits + custom_hits:
                         all_violations.append(
@@ -293,7 +329,9 @@ def detect_violations(
     except QaViolationError:
         raise
     except Exception as exc:  # Playwright crash, browser not installed, etc.
-        raise QaViolationError("QA_DETECT_PIPELINE_FAILURE", str(exc)) from exc
+        raise QaViolationError(
+            "QA_DETECT_PIPELINE_FAILURE", "The browser audit could not complete.",
+        ) from exc
 
     return all_violations
 
