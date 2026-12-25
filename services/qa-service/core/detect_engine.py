@@ -228,7 +228,10 @@ def _run_custom_checks(page, rules: list[dict], console_errors: list[str]) -> li
 
         js = _CUSTOM_CHECK_JS.get(check)
         if js is None:
-            continue  # not implemented yet -- fine for MVP, expand as rules grow toward 50
+            raise QaViolationError(
+                "QA_RULE_NOT_IMPLEMENTED",
+                f"Custom check {check!r} for rule {rule['rule_id']} has no implementation.",
+            )
 
         if check == "tap_target_min_size":
             threshold = rule.get("threshold_px", 24)

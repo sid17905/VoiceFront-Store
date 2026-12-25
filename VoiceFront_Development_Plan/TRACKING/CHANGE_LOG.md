@@ -47,6 +47,13 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-24 | Siddhesh | Finding / Dependency | `SID-03`, `D-13` | Unspecified | Compatibility-only, ignored | `shop_id` remains in request models for backward compatibility. Removing it or implementing persistence still requires the human sign-off required by D-13; no persistence is claimed. |
 | 2026-12-24 | Siddhesh | Status / Evidence | `DHI-02` | `NOT STARTED` | `COMPLETED` | Flutter backend calls now enforce supported locales and validate service response/error shapes, layout version headers, QA repair pairing, and publish URLs. Added `backend_contract_test.dart`; `flutter analyze --no-pub` reported no issues and all 8 Flutter tests passed. |
 
+## Implementation Evidence — 2026-12-25
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | Sarvesh | Status / Evidence | `SAR-03` / 2026-12-26 / Sarvesh | NOT STARTED | COMPLETED | Audited all 19 active rules: 10 axe-core + 9 custom, all mapped; unknown custom checks now raise `QA_RULE_NOT_IMPLEMENTED`; direct browser audits produced 10 findings on `fixture-good.html` and 65 on `fixture-bad.html`; release scope remains 19 rules. |
+| 2026-12-25 | Sarvesh | Status / Evidence | `SAR-04` / 2026-12-28 / Sarvesh | NOT STARTED | COMPLETED | Added repair-confirmation/fact-preservation and byte-identity tests; browser E2E verified repaired-version headers, exact uploaded bytes, 409 failed-QA rejection, and 502 unavailable-QA rejection with no upload. QA 33 passed, publish 18 passed, browser E2E 2 passed. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |

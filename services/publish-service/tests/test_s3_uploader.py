@@ -42,6 +42,16 @@ def test_upload_bundle_calls_put_object_with_expected_args():
     assert "ACL" not in kwargs
 
 
+def test_upload_bundle_preserves_exact_audited_bytes():
+    html = '<!doctype html><html lang="hi"><body>à¤šà¤¾à¤¯ â‚¹20</body></html>'
+    fake_client = MagicMock()
+    with patch("core.s3_uploader._s3_client", return_value=fake_client):
+        upload_bundle(html, "exact-bytes")
+
+    kwargs = fake_client.put_object.call_args.kwargs
+    assert kwargs["Body"] == html.encode("utf-8")
+
+
 def test_upload_bundle_raises_publish_error_on_client_error():
     from botocore.exceptions import ClientError
 
@@ -120,3 +130,34 @@ def test_publish_rejects_malformed_qa_report(monkeypatch, report):
     with pytest.raises(PublishError) as error:
         _server_side_qa_passed_check("<html></html>")
     assert error.value.status_code == 502
+
+
+def test_publish_never_uploads_when_qa_fails_or_is_unavailable(monkeypatch):
+    import httpx
+
+    from common_utils.exceptions import PublishError
+    from routers import publish as publish_router
+
+    monkeypatch.setattr(publish_router, "load_bundle", lambda version_id: "<html>audited</html>")
+    upload = MagicMock()
+    monkeypatch.setattr(publish_router, "publish_storefront", upload)
+    monkeypatch.setenv("PUBLISH_DOMAIN", "storefront.example.test")
+
+    failed = httpx.Response(
+        200,
+        json={"qa_report": {"passed": False, "critical_violations": 1}},
+        request=httpx.Request("POST", "http://qa.example.test/v1/qa/run"),
+    )
+    monkeypatch.setenv("QA_URL", "http://qa.example.test")
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: failed)
+    with pytest.raises(PublishError) as error:
+        publish_router.publish(publish_router.PublishRequest(version_id="v1"), type("Req", (), {"headers": {}})())
+    assert error.value.status_code == 409
+    upload.assert_not_called()
+
+    monkeypatch.setenv("QA_URL", "http://127.0.0.1:1")
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: (_ for _ in ()).throw(httpx.ConnectError("offline")))
+    with pytest.raises(PublishError) as error:
+        publish_router.publish(publish_router.PublishRequest(version_id="v1"), type("Req", (), {"headers": {}})())
+    assert error.value.status_code == 502
+    upload.assert_not_called()

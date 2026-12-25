@@ -19,11 +19,11 @@
 | `SID-03` | 2026-12-26 | Siddhesh | M01 Contracts | Resolve optional fields and strengthen contract tests | 6h | COMPLETED | `shop_id` traced and documented as accepted-but-ignored/not persisted across Flutter, ASR, and NLP; negative-path tests cover missing/blank/overlong prompts, structured `invalid_fields`, and invalid version IDs. Contract 59, root 164 passed / 3 skipped, NLP 7 passed, schema drift PASS. D-13 remains open for removal or persistence. |
 | `AAY-03` | 2026-12-26 | Aayush | M03 NLP | Live extraction audit and structured invalid fields | 6h | NOT STARTED | — |
 | `DHI-03` | 2026-12-26 | Dhiren | M04 Layout | Complete localized approved-component rendering | 7h | NOT STARTED | — |
-| `SAR-03` | 2026-12-26 | Sarvesh | M05 QA | QA rule coverage audit and decision on rule-count scope | 6h | NOT STARTED | — |
+| `SAR-03` | 2026-12-26 | Sarvesh | M05 QA | QA rule coverage audit and decision on rule-count scope | 6h | COMPLETED | 19 active rules mapped: 10 axe-core + 9 custom; unknown custom checks fail closed; good fixture 10 findings, bad fixture 65; release scope remains 19 rules. Evidence in `TRACKING/SAR-02_TO_SAR-04_QA_EVIDENCE.md`. |
 | `SID-04` | 2026-12-28 | Siddhesh | M01/M09 Integration | Artifact lifecycle and integrated service health checkpoint | 6h | NOT STARTED | — |
 | `AAY-04` | 2026-12-28 | Aayush | M03 NLP | NLP edge-case tests and evaluation dataset baseline | 6h | NOT STARTED | — |
 | `DHI-04` | 2026-12-28 | Dhiren | M04 Layout | Component-mode decision and full layout matrix | 6h | NOT STARTED | — |
-| `SAR-04` | 2026-12-28 | Sarvesh | M05/M06 QA/Publish | Repair confirmation and byte-identical publication verification | 6h | NOT STARTED | — |
+| `SAR-04` | 2026-12-28 | Sarvesh | M05/M06 QA/Publish | Repair confirmation and byte-identical publication verification | 6h | COMPLETED | Confirmed repairs are re-audited and fact-checked before storage; failed repairs never store; manual outcomes remain manual; S3 bytes equal audited UTF-8 bytes; failed/unavailable QA never uploads (409/502). QA 33, publish 18, browser E2E 2 passed. Evidence in `TRACKING/SAR-02_TO_SAR-04_QA_EVIDENCE.md`. |
 | `SID-05` | 2026-12-29 | Siddhesh | M08 Security | Security/auth scope and production fail-closed verification | 6h | NOT STARTED | — |
 | `AAY-05` | 2026-12-29 | Aayush | M02 ASR | Multilingual normalization, simulator and explicit failure behavior | 6h | NOT STARTED | — |
 | `DHI-05` | 2026-12-29 | Dhiren | M07 Flutter | Android voice flow and unsupported-platform behavior | 7h | NOT STARTED | — |

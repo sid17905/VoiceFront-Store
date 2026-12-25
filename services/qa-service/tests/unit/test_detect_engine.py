@@ -188,4 +188,4 @@ def test_detect_violations_surfaces_unavailable_browser_channel(monkeypatch):
         assert False, "expected QaViolationError"
     except detect_engine.QaViolationError as exc:
         assert exc.error_code == "QA_DETECT_PIPELINE_FAILURE"
-        assert "missing" in exc.message
+        assert exc.message == "The browser audit could not complete."
