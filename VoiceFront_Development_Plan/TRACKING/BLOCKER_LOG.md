@@ -12,6 +12,7 @@
 | B-006 | 2026-12-24 | Sarvesh | Medium | Live S3/CloudFront smoke test requires human-approved credentials and infrastructure state | Publication is verified only with stubbed AWS until then | Prepare staging checklist; run human-approved smoke test and compare bytes | 2027-01-05 |
 | B-007 | 2026-12-24 | Siddhesh | Medium | No holidays or availability were confirmed; 25 Dec and 1 Jan are planned as working dates | Team capacity or date coverage may change | Confirm availability; carry forward with preserved IDs if unavailable | 2026-12-25 |
 | B-008 | 2026-12-24 | Siddhesh | Medium | Abstract includes deferred features absent from current code (IndicLID/IndicXlit, FAISS/CodeBERT, Postgres, Next.js, k-NN, Maps, 50 rules) | Scope ambiguity could cause false claims | Maintain explicit deferred list and request scope change before adding work | Ongoing |
+| B-012 | 2026-12-25 | Dhiren | Medium | RESOLVED 2026-12-25: Flutter/Dart SDK was absent from the host; CI-pinned Flutter 3.47.2 (Dart 3.13.2) was installed for the session and `flutter analyze --fatal-infos` reported no issues; `flutter test` passed 9/9 | DHI-02 incremental QA-shape hardening verified | Closed; retain the 3.47.2 evidence for release | 2026-12-25 |
 
 ## New Blocker Template
 

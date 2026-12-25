@@ -158,6 +158,34 @@ void main() {
     );
   });
 
+  test('malformed QA violation entries are rejected', () async {
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.runQa('version-1', 'req-qa'),
+        () => MockClient(
+          (_) async => jsonResponse({
+            'qa_report': {
+              'passed': false,
+              'pass_rule': 'no-critical',
+              'total_violations': 1,
+              'critical_violations': 1,
+              'repaired_count': 0,
+              'avg_repair_latency_ms': null,
+              'violations': [
+                {'severity': 'critical'},
+              ],
+              'repair_notes': [],
+              'elapsed_ms': 3.0,
+            },
+            'status': 'FAILED',
+            'repaired_html': null,
+          }),
+        ),
+      ),
+      throwsA(backendError(502, 'INVALID_RESPONSE')),
+    );
+  });
+
   test('simulator ASR response is never accepted as live transcript', () async {
     await expectLater(
       http.runWithClient(
