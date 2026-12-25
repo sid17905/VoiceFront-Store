@@ -11,7 +11,7 @@ Grounded in Labrecque & Milne (2012) colour-psychology associations:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -21,6 +21,28 @@ class Palette:
     accent: str
     text: str
     background: str
+
+
+def _rgb(color: str) -> tuple[int, ...]:
+    hex_value = color.lstrip("#")
+    if len(hex_value) == 3:
+        hex_value = "".join(value * 2 for value in hex_value)
+    return tuple(int(hex_value[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def _luminance(rgb: tuple[int, ...]) -> float:
+    channels = [value / 255 for value in rgb]
+    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+    return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+
+def readable_palette(palette: Palette) -> Palette:
+    """Keep primary text readable on the light surfaces used by the templates."""
+    surface = min(_luminance(_rgb(color)) for color in ("#fff", palette.secondary, palette.background))
+    primary = _rgb(palette.primary)
+    while _luminance(primary) > max(0, (surface + 0.05) / 4.6 - 0.05):
+        primary = tuple(int(value * 0.88) for value in primary)
+    return replace(palette, primary="#" + "".join(f"{value:02X}" for value in primary))
 
 
 CATEGORY_PALETTES: dict[str, Palette] = {
@@ -75,23 +97,6 @@ def get_palette(category: str) -> Palette:
             f"Unknown category '{category}'. "
             f"Valid categories: {', '.join(sorted(CATEGORY_PALETTES))}"
         )
-
-
-def vary_palette(p: "Palette", seed: str) -> "Palette":
-    """Deterministic per-shop hue shift (+/-30 deg) of the category palette."""
-    import colorsys, hashlib
-    if not seed:
-        return p
-    shift = ((int(hashlib.sha256(seed.encode("utf-8")).hexdigest()[:8], 16) % 121) - 60) / 360.0
-
-    def rot(hexc: str) -> str:
-        r, g, b = (int(hexc[i:i + 2], 16) / 255 for i in (1, 3, 5))
-        h, l, s = colorsys.rgb_to_hls(r, g, b)
-        r, g, b = colorsys.hls_to_rgb((h + shift) % 1.0, l, s)
-        return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
-
-    return Palette(primary=rot(p.primary), secondary=rot(p.secondary),
-                   accent=rot(p.accent), text=p.text, background=p.background)
 
 
 # Curated, on-theme variants per category: (primary, secondary, accent).

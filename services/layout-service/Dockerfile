@@ -13,7 +13,8 @@ COPY packages /app/packages
 COPY data /app/data
 COPY services/layout-service /app/services/layout-service
 
-RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app
+RUN useradd --create-home --uid 10001 appuser && \
+    mkdir -p /app/runtime/generated && chown -R appuser /app
 USER appuser
 
 WORKDIR /app/services/layout-service

@@ -904,7 +904,7 @@ Copy this into the PR description. Every box needs a link to a green run.
 
 Be honest about these in the report; a panel respects named limits:
 
-1. **Multilingual voice** remains out of scope until real audio + Indic normalisation exists.
+1. **Multilingual voice** now targets English, Hindi, and Marathi. Live accuracy and physical-device capture still require the evidence listed in the evaluation results.
 2. **FAISS/CodeBERT learning** is replaced by a simpler rule store — say "rule accumulation", not "continual learning".
 3. **CloudFront custom domain** needs an ACM certificate in `us-east-1` and DNS; the default `*.cloudfront.net` URL is enough for a demo.
 4. **No multi-tenancy or auth for end users**; API-key auth protects the service, not accounts.

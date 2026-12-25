@@ -12,7 +12,12 @@ fixture-bad.html) belongs in tests/integration/ -- see test_detect_integration.p
 from unittest.mock import MagicMock, patch
 
 import core.detect_engine as detect_engine
-from core.detect_engine import _run_axe, _run_custom_checks, load_rules
+from core.detect_engine import (
+    _install_resource_policy,
+    _run_axe,
+    _run_custom_checks,
+    load_rules,
+)
 
 
 class FakePage:
@@ -27,6 +32,29 @@ class FakePage:
 
     def evaluate(self, js, *args):
         return self._evaluate_fn(js, *args)
+
+
+class FakeRoute:
+    def __init__(self, url):
+        self.request = type("Request", (), {"url": url})()
+        self.result = None
+
+    def continue_(self):
+        self.result = "continued"
+
+    def abort(self):
+        self.result = "aborted"
+
+
+class FakeResourcePage(FakePage):
+    def __init__(self):
+        super().__init__(lambda js, *args: False)
+        self.route_pattern = None
+        self.route_handler = None
+
+    def route(self, pattern, handler):
+        self.route_pattern = pattern
+        self.route_handler = handler
 
 
 def test_run_axe_maps_axe_results_to_our_rule_ids(tmp_path, monkeypatch):
@@ -80,6 +108,22 @@ def test_run_custom_checks_clean_page_has_no_violations():
     page = FakePage(lambda js, *args: False)
     found = _run_custom_checks(page, rules, console_errors=[])
     assert found == []
+
+
+def test_resource_policy_blocks_external_and_allows_inline_resources():
+    page = FakeResourcePage()
+    blocked = []
+    _install_resource_policy(page, blocked)
+
+    external = FakeRoute("https://example.invalid/image.png")
+    inline = FakeRoute("data:image/png;base64,AAAA")
+    page.route_handler(external)
+    page.route_handler(inline)
+
+    assert page.route_pattern == "**/*"
+    assert external.result == "aborted"
+    assert inline.result == "continued"
+    assert blocked == ["https://example.invalid/image.png"]
 
 
 def test_detect_violations_raises_qa_violation_error_on_playwright_crash():

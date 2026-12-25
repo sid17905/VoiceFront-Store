@@ -62,10 +62,13 @@ services:
     environment:
       <<: *common-env
       LAYOUT_TEMPLATE_DIR: ""
+      LAYOUT_BUNDLE_DIR: /app/runtime/generated
+      LAYOUT_APPROVED_COMPONENTS: ${LAYOUT_APPROVED_COMPONENTS:-0}
     volumes:
       - ../../services/layout-service:/app/services/layout-service
       - ../../packages:/app/packages
       - ../../data:/app/data
+      - generated-bundles:/app/runtime/generated
     restart: unless-stopped
     mem_limit: 768m
     cpus: 1.0
@@ -82,10 +85,16 @@ services:
     environment:
       <<: *common-env
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LAYOUT_BUNDLE_DIR: /app/runtime/generated
+      QA_REPAIRED_BUNDLE_DIR: /app/runtime/repaired
+      QA_HISTORY_PATH: /app/runtime/qa/history.db
     volumes:
       - ../../services/qa-service:/app/services/qa-service
       - ../../packages:/app/packages
       - ../../data:/app/data
+      - generated-bundles:/app/runtime/generated:ro
+      - repaired-bundles:/app/runtime/repaired
+      - qa-history:/app/runtime/qa
     restart: unless-stopped
     mem_limit: 1g
     cpus: 2.0
@@ -108,10 +117,15 @@ services:
       PUBLISH_S3_BUCKET: ${PUBLISH_S3_BUCKET:-}
       PUBLISH_CLOUDFRONT_DIST_ID: ${PUBLISH_CLOUDFRONT_DIST_ID:-}
       PUBLISH_AWS_REGION: ${PUBLISH_AWS_REGION:-ap-south-1}
+      PUBLISH_DOMAIN: ${PUBLISH_DOMAIN:-}
+      LAYOUT_BUNDLE_DIR: /app/runtime/generated
+      QA_REPAIRED_BUNDLE_DIR: /app/runtime/repaired
     volumes:
       - ../../services/publish-service:/app/services/publish-service
       - ../../packages:/app/packages
       - ../../data:/app/data
+      - generated-bundles:/app/runtime/generated:ro
+      - repaired-bundles:/app/runtime/repaired:ro
     depends_on:
       qa-service:
         condition: service_healthy
@@ -121,3 +135,8 @@ services:
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8005/health', timeout=3).status == 200 else 1)"]
+
+volumes:
+  generated-bundles:
+  repaired-bundles:
+  qa-history:

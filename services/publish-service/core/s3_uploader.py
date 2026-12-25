@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import os
 import time
+import hashlib
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -96,7 +97,7 @@ def upload_bundle(html_content: str, version_id: str) -> str:
             # ACLs (security.md: "public read only on the specific prefix").
         )
     except ClientError as exc:
-        raise PublishError("PUBLISH_S3_FAILED", str(exc)) from exc
+        raise PublishError("PUBLISH_S3_FAILED", "S3 rejected the storefront upload.", status_code=502) from exc
     return key
 
 
@@ -170,12 +171,12 @@ def invalidate_cloudfront(paths: list[str]) -> str:
             DistributionId=CLOUDFRONT_DIST_ID,
             InvalidationBatch={
                 "Paths": {"Quantity": len(paths), "Items": paths},
-                "CallerReference": f"publish-{int(time.time())}",
+                "CallerReference": "publish-" + hashlib.sha256("\n".join(paths).encode()).hexdigest(),
             },
         )
         return response["Invalidation"]["Id"]
     except ClientError as exc:
-        raise PublishError("PUBLISH_S3_FAILED", str(exc)) from exc
+        raise PublishError("PUBLISH_S3_FAILED", "CloudFront rejected the invalidation.", status_code=502) from exc
 
 
 def wait_for_invalidation(invalidation_id: str, timeout_sec: int | None = None) -> bool:
@@ -209,6 +210,8 @@ def publish_storefront(html_content: str, version_id: str, slug: str, domain: st
     so the URL and the object cannot disagree. `slug` is retained for
     compatibility but only used as a fallback when no domain is supplied.
     """
+    if not S3_BUCKET or not CLOUDFRONT_DIST_ID:
+        raise PublishError("PUBLISH_NOT_CONFIGURED", "S3 and CloudFront configuration is required.", status_code=503)
     key = upload_bundle(html_content, version_id)
     invalidation_id = invalidate_cloudfront([f"/{key}"])
 

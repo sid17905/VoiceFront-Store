@@ -1,69 +1,26 @@
-"""
-services/qa-service/routers/qa.py
-
-POST /v1/qa/run -- matches api_contracts.md exactly.
-
-PHASE 1 wiring (procedure_plan.md step 63): sort -> detect only. repair_engine.py
-and learn_engine.py exist as stubs (core/repair_engine.py, core/learn_engine.py)
-but are NOT called from this router yet -- that wiring is Phase 4. `passed` may
-legitimately be False right now; that's expected, not a bug.
-
-Bundle lookup: real layout-service output + Postgres-backed storefront_versions
-isn't live until Phase 2 (milestones.md). Until then this router resolves
-`version_id` against the local seed fixtures in data/seed/rendered_bundles/ so
-DETECT can be exercised end-to-end without waiting on Track C (per the
-mitigation milestones.md calls out explicitly for this exact dependency).
-"""
+"""Audit stored storefront versions and retain repairs confirmed by a fresh audit."""
 
 from __future__ import annotations
 
+import logging
 import time
-from pathlib import Path
+from collections import Counter
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+from bs4 import BeautifulSoup
+from fastapi import APIRouter, Response
+from pydantic import BaseModel, Field
 
+from common_utils.bundles import VERSION_HEADER, load_bundle, store_bundle
+from common_utils.exceptions import QaViolationError
 from core.detect_engine import detect_violations, load_rules
-from core.history import load_history, record_fix, record_violations
+from core.history import load_history, record_violations
+from core.learn_engine import learn_patch, recalled_patches
+from core.repair_engine import repair_document
 from core.sort_engine import rank_failure_risk
 
-try:
-    from common_utils.exceptions import QaViolationError
-    from common_utils.validators import safe_child, safe_version_id
-except ImportError:  # pragma: no cover
-    from pathlib import Path as _Path
-    import re as _re
-
-    class QaViolationError(Exception):
-        def __init__(self, error_code: str, message: str, status_code: int = 500):
-            self.error_code = error_code
-            self.message = message
-            self.status_code = status_code
-            super().__init__(f"{error_code}: {message}")
-
-    _VERSION_RE = _re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
-
-    def safe_version_id(value: str) -> str:
-        if not _VERSION_RE.fullmatch(value or ""):
-            raise ValueError(f"invalid version_id: {value!r}")
-        return value
-
-    def safe_child(base: _Path, filename: str) -> _Path:
-        base = base.resolve()
-        candidate = (base / filename).resolve()
-        if candidate != base and base not in candidate.parents:
-            raise ValueError(f"path escapes base directory: {filename!r}")
-        return candidate
-
-
 router = APIRouter(prefix="/v1/qa", tags=["qa"])
+logger = logging.getLogger(__name__)
 
-SEED_BUNDLES_DIR = Path(__file__).resolve().parents[3] / "data" / "seed" / "rendered_bundles"
-
-
-# ---------------------------------------------------------------------------
-# Request/response models -- shapes must match api_contracts.md exactly
-# ---------------------------------------------------------------------------
 
 class QaRunRequest(BaseModel):
     version_id: str | None = None
@@ -87,130 +44,106 @@ class QaReportOut(BaseModel):
     repaired_count: int
     avg_repair_latency_ms: float | None
     violations: list[QaViolationOut]
-    repair_notes: list[dict[str, str]] = []
+    repair_notes: list[dict[str, str]] = Field(default_factory=list)
     elapsed_ms: float | None = None
 
 
 class QaRunResponse(BaseModel):
     qa_report: QaReportOut
-    status: str  # PASSED | REPAIRED | FAILED (common_references.md status enum)
+    status: str
     repaired_html: str | None = None
 
 
-PASS_RULE = "no-critical"
-
-
-# ---------------------------------------------------------------------------
-# Bundle resolution (Phase 1: seed fixtures; Phase 2+: real S3/Postgres lookup)
-# ---------------------------------------------------------------------------
-
 def _load_bundle_html(version_id: str) -> str:
-    """Resolve a seed bundle by validated version id.
-
-    I-S3: version_id never reaches the filesystem unchecked.
-    """
     try:
-        safe_version_id(version_id)
-        fixture_path = safe_child(SEED_BUNDLES_DIR, f"{version_id}.html")
+        return load_bundle(version_id)
     except ValueError as exc:
-        raise QaViolationError("QA_INVALID_REQUEST", str(exc), status_code=400) from exc
-    if not fixture_path.exists():
-        raise QaViolationError(
-            "QA_VERSION_NOT_FOUND",
-            f"No bundle found for version_id={version_id}. Phase 1 resolves bundles "
-            f"against seed fixtures at {SEED_BUNDLES_DIR}/{{version_id}}.html -- real "
-            "storefront_versions/S3 lookup lands once layout-service is producing "
-            "real output (Phase 2, see milestones.md).",
-            status_code=404,
-        )
-    return fixture_path.read_text(encoding="utf-8")
+        raise QaViolationError("QA_INVALID_REQUEST", "Invalid storefront version.", status_code=400) from exc
+    except FileNotFoundError as exc:
+        raise QaViolationError("QA_VERSION_NOT_FOUND", "Storefront version not found.", status_code=404) from exc
 
 
-# ---------------------------------------------------------------------------
-# Route
-# ---------------------------------------------------------------------------
+def _storefront_facts(html: str) -> tuple:
+    document = BeautifulSoup(html, "html.parser")
+    content = document.body or document
+    links = tuple(
+        link["href"] for link in content.select("a[href]")
+        if link["href"].strip() and link["href"] != "#"
+    )
+    metadata = tuple(script.get_text() for script in document.select('script[type="application/ld+json"]'))
+    return tuple(content.stripped_strings), links, metadata
+
 
 @router.post("/run", response_model=QaRunResponse)
-def run_qa(request: QaRunRequest) -> QaRunResponse:
+def run_qa(request: QaRunRequest, response: Response) -> QaRunResponse:
+    stored_version = request.version_id if not request.html else None
     if request.html:
         html = request.html
-    elif request.version_id:
-        html = _load_bundle_html(request.version_id)
+    elif stored_version:
+        html = _load_bundle_html(stored_version)
     else:
         raise QaViolationError(
-            "QA_INVALID_REQUEST",
-            "Either version_id or html must be provided",
-            status_code=400,
+            "QA_INVALID_REQUEST", "Either version_id or html must be provided", status_code=400,
         )
 
     start = time.monotonic()
-    rules = load_rules()
-    ranked_rules = rank_failure_risk(rules, history=load_history())
-    violations = detect_violations(html)
-    initial_count = len(violations)
-    initial_rules = {v.rule_id for v in violations}
+    rules = rank_failure_risk(load_rules(), history=load_history())
+    violations = detect_violations(html, rules=rules)
+    initial_rules = {violation.rule_id for violation in violations}
     record_violations(sorted(initial_rules))
 
     repaired_count = 0
-    avg_repair_latency_ms: float | None = None
-    repair_notes: list[dict[str, str]] = []
-    repaired_html: str | None = None
-
+    avg_repair_latency_ms = None
+    repair_notes = []
+    repaired_html = None
     if request.auto_repair and violations:
-        from core.repair_engine import repair_document
-
-        t0_rep = time.monotonic()
-        candidate_html, outcomes = repair_document(html, initial_rules)
-        repair_elapsed = (time.monotonic() - t0_rep) * 1000
-
-        # Trust re-detection, not the repairer's own claim.
-        rechecked = detect_violations(candidate_html)
-        remaining_rules = {v.rule_id for v in rechecked}
-        confirmed = [
-            o for o in outcomes
-            if o.repaired and o.rule_id in initial_rules and o.rule_id not in remaining_rules
-        ]
-
-        repaired_count = len(confirmed)
+        started_repair = time.monotonic()
+        remembered = recalled_patches(html, initial_rules)
+        candidate, outcomes = repair_document(html, initial_rules, preferred=remembered)
+        repair_ms = (time.monotonic() - started_repair) * 1000
         repair_notes = [
-            {"rule_id": o.rule_id, "source": o.repair_source, "note": o.note}
-            for o in outcomes
+            {"rule_id": outcome.rule_id, "source": outcome.repair_source, "note": outcome.note}
+            for outcome in outcomes if not outcome.repaired
         ]
-        if repaired_count:
-            avg_repair_latency_ms = repair_elapsed / repaired_count
-            html = candidate_html
-            violations = rechecked
-            for o in confirmed:
-                record_fix(o.rule_id, "deterministic")
-            repaired_html = html
+        if any(outcome.repaired for outcome in outcomes):
+            rechecked = detect_violations(candidate, rules=rules)
+            previous = Counter((v.rule_id, v.viewport_width) for v in violations)
+            after = Counter((v.rule_id, v.viewport_width) for v in rechecked)
+            remaining = {v.rule_id for v in rechecked}
+            confirmed = [
+                outcome for outcome in outcomes if outcome.repaired and outcome.rule_id not in remaining
+            ]
+            if confirmed and not (after - previous) and _storefront_facts(html) == _storefront_facts(candidate):
+                repaired_html = candidate
+                violations = rechecked
+                repaired_count = len(confirmed)
+                avg_repair_latency_ms = repair_ms / repaired_count
+                if stored_version:
+                    response.headers[VERSION_HEADER] = store_bundle(candidate, repaired=True)
+                for outcome in confirmed:
+                    source = "reused" if outcome.rule_id in remembered else "deterministic"
+                    learn_patch(html, outcome.rule_id, source)
+                    repair_notes.append({"rule_id": outcome.rule_id, "source": source, "note": "Confirmed by browser re-audit"})
+            else:
+                repair_notes.append({"rule_id": "repair", "source": "manual", "note": "Candidate did not preserve the verified page"})
 
-    total = len(violations)
-    critical = sum(1 for v in violations if v.severity == "critical")
-    # Q5: a storefront with only minor/major issues is publishable.
+    critical = sum(v.severity == "critical" for v in violations)
     passed = critical == 0
-
-    if not passed:
-        status = "FAILED"
-    elif repaired_count:
-        status = "REPAIRED"
-    else:
-        status = "PASSED"
-
-    elapsed_ms = (time.monotonic() - start) * 1000
-
-    qa_report = QaReportOut(
-        passed=passed,
-        pass_rule=PASS_RULE,
-        total_violations=total,
-        critical_violations=critical,
-        repaired_count=repaired_count,
-        avg_repair_latency_ms=avg_repair_latency_ms,
-        violations=[QaViolationOut(**v.to_api_dict()) for v in violations],
-        repair_notes=repair_notes,
-        elapsed_ms=round(elapsed_ms, 1),
+    status = "REPAIRED" if passed and repaired_count else "PASSED" if passed else "FAILED"
+    elapsed = round((time.monotonic() - start) * 1000, 1)
+    logger.info("qa version=%s status=%s critical=%d repaired=%d ms=%.1f", stored_version, status, critical, repaired_count, elapsed)
+    return QaRunResponse(
+        qa_report=QaReportOut(
+            passed=passed,
+            pass_rule="no-critical",
+            total_violations=len(violations),
+            critical_violations=critical,
+            repaired_count=repaired_count,
+            avg_repair_latency_ms=avg_repair_latency_ms,
+            violations=[QaViolationOut(**violation.to_api_dict()) for violation in violations],
+            repair_notes=repair_notes,
+            elapsed_ms=elapsed,
+        ),
+        status=status,
+        repaired_html=repaired_html,
     )
-    _ = initial_count
-
-    return QaRunResponse(qa_report=qa_report, status=status, repaired_html=repaired_html)
-
-    return QaRunResponse(qa_report=qa_report, status=status)

@@ -40,7 +40,9 @@ export interface StorefrontSpec {
 }
 
 export interface NlpExtractRequest {
-  prompt: string;
+  prompt?: string | null;
+  transcript?: string | null;
+  language?: string | null;
   shop_id?: string | null;
 }
 

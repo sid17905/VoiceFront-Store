@@ -21,7 +21,7 @@ result is discarded.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from bs4 import BeautifulSoup
 
@@ -158,12 +158,15 @@ FIXERS = {
 }
 
 
-def repair_document(html: str, rule_ids: list[str] | set[str]) -> tuple[str, list[RepairOutcome]]:
+def repair_document(
+    html: str, rule_ids: list[str] | set[str], *, preferred: set[str] | None = None,
+) -> tuple[str, list[RepairOutcome]]:
     """Apply deterministic fixes for the given rules. Returns (html, outcomes)."""
     soup = BeautifulSoup(html, "html.parser")
     outcomes: list[RepairOutcome] = []
 
-    for rule_id in sorted(set(rule_ids)):
+    preferred = preferred or set()
+    for rule_id in sorted(set(rule_ids), key=lambda rule_id: (rule_id not in preferred, rule_id)):
         if rule_id in MANUAL_RULES:
             outcomes.append(RepairOutcome(rule_id, "manual", False,
                                           "no safe automatic fix"))

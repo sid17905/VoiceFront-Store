@@ -1820,6 +1820,31 @@ async function runFetch(idx, url, selector, sectionType) {
   <div class="vf-badge">&gt;&gt;&gt; EXTRACTED TARGET: ${data.selector} &lt;&lt;&lt;</div>
   ${sanitizedHtml}
 </div>
+<details id="evaluation-replay" style="margin: 24px">
+  <summary>Evaluation replay</summary>
+  <label for="evaluation-file">Open a JSON trace from the benchmark</label>
+  <input type="file" id="evaluation-file" accept=".json,application/json">
+  <pre id="evaluation-output" aria-live="polite"></pre>
+</details>
+<script>
+  document.getElementById("evaluation-file").addEventListener("change", async event => {
+    const file = event.currentTarget.files[0];
+    if (!file) return;
+    const output = document.getElementById("evaluation-output");
+    try {
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data.trace)) throw new Error("Missing trace");
+      output.textContent = data.trace.map(row => {
+        const wrong = Object.entries(row.checks || {}).filter(([, passed]) => !passed).map(([field]) => field);
+        const stage = [row.stage, row.locale, row.case, row.mode].filter(Boolean).join(" · ");
+        return [stage, Number(row.ms).toFixed(1) + " ms", wrong.length ? wrong.join(", ") : "checks passed",
+          row.request_id || "", row.version_id || ""].filter(Boolean).join(" | ");
+      }).join("\n");
+    } catch (_) {
+      output.textContent = "Could not read this evaluation trace.";
+    }
+  });
+</script>
 </body>
 </html>`;
 
@@ -1974,6 +1999,31 @@ function highlightDiff(original, derived) {
 }
 
 init();
+</script>
+<details id="evaluation-replay" style="margin: 24px">
+  <summary>Evaluation replay</summary>
+  <label for="evaluation-file">Open a JSON trace from the benchmark</label>
+  <input type="file" id="evaluation-file" accept=".json,application/json">
+  <pre id="evaluation-output" aria-live="polite"></pre>
+</details>
+<script>
+  document.getElementById("evaluation-file").addEventListener("change", async event => {
+    const file = event.currentTarget.files[0];
+    if (!file) return;
+    const output = document.getElementById("evaluation-output");
+    try {
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data.trace)) throw new Error("Missing trace");
+      output.textContent = data.trace.map(row => {
+        const wrong = Object.entries(row.checks || {}).filter(([, passed]) => !passed).map(([field]) => field);
+        const stage = [row.stage, row.locale, row.case, row.mode].filter(Boolean).join(" · ");
+        return [stage, Number(row.ms).toFixed(1) + " ms", wrong.length ? wrong.join(", ") : "checks passed",
+          row.request_id || "", row.version_id || ""].filter(Boolean).join(" | ");
+      }).join("\n");
+    } catch (_) {
+      output.textContent = "Could not read this evaluation trace.";
+    }
+  });
 </script>
 </body>
 </html>

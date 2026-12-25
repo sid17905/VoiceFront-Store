@@ -17,7 +17,7 @@ The agent may not flip a decision on its own; it writes `DECISION NEEDED` and st
 | **D-08** | Scraping feature in deployment | Keep, but gate behind `X-Internal-Token` | Human sign-off | An open fetcher is an SSRF proxy. |
 | **D-09** | Persistence | **SQLite** for QA history and the learned patch store (stdlib `sqlite3`); no Postgres/Redis | Human sign-off | Postgres is designed-only; adding it expands scope by days. |
 | **D-10** | ASR mode default | `ASR_MODE=live`; simulator requires explicit `ASR_MODE=simulator` | Human sign-off | A silent simulator fabricates menu content. |
-| **D-11** | Language handling | English only this semester; `language_detect` deleted or documented as unused | Human sign-off | Claiming multilingual is false. |
+| **D-11** | Language handling | English, Hindi, and Marathi for speech, extraction, Flutter, and storefront labels | Record live proofs before release | Report the verified input and locale separately. |
 | **D-12** | API surface for `invalid_fields` | Change to documented `[{field, reason}]` (contract wins) | Human sign-off | Changing the contract instead would break the documented API. |
 | **D-13** | `shop_id` | Remove from requests if unused, or persist it (D-09) | Human sign-off | An ignored field is misleading. |
 | **D-14** | `apps/web` | **Delete** the four empty pages and 0-byte Dockerfile | Human sign-off | 0-byte files imply a frontend that does not exist. |

@@ -166,13 +166,13 @@ def test_extract_apparel_store():
 def test_extract_empty_fails():
     r = _client.post("/v1/nlp/extract", json={"prompt": ""})
     assert r.status_code == 400
-    assert r.json()["detail"]["error_code"] == "EMPTY_PROMPT"
+    assert r.json()["error_code"] == "EMPTY_PROMPT"
 
 
 def test_extract_whitespace_fails():
     r = _client.post("/v1/nlp/extract", json={"prompt": "   "})
     assert r.status_code == 400
-    assert r.json()["detail"]["error_code"] == "EMPTY_PROMPT"
+    assert r.json()["error_code"] == "EMPTY_PROMPT"
 
 
 def test_invalid_fields_are_structured():

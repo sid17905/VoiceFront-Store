@@ -17,9 +17,12 @@ Request (`multipart/form-data`):
 ```json
 {
   "audio_file": "<binary, wav/mp3/ogg>",
-  "shop_id": "uuid (optional — omit for first-time capture)"
+  "shop_id": "accepted for compatibility; ignored and not persisted",
+  "language": "optional hint: en | hi | mr"
 }
 ```
+
+Optional fields: `language` is an optional hint restricted to `en`, `hi`, or `mr`; locale tags normalize to the base code and unsupported hints return 400 `ASR_UNSUPPORTED_LANGUAGE`. `shop_id` is accepted for client compatibility but ignored: it is not forwarded to transcription, echoed, or persisted. Flutter does not send `shop_id`. Removing it or persisting it requires D-13 sign-off.
 
 Response `200`:
 ```json
@@ -29,13 +32,15 @@ Response `200`:
   "confidence": 0.0,
   "segments": [
     { "start_sec": 0.0, "end_sec": 4.2, "text": "string" }
-  ]
+  ],
+  "mode": "live | simulator",
+  "warning": "string | null"
 }
 ```
 
-Error `422 AsrError`:
+Errors use the shared envelope and include 400 invalid audio/language, 413 oversized upload, 422 malformed request, 429 rate limited, 502 transcription failure, and 503 unavailable live upstream.
 ```json
-{ "error_code": "ASR_UNSUPPORTED_FORMAT | ASR_TRANSCRIPTION_FAILED", "message": "string" }
+{ "error_code": "string", "message": "string" }
 ```
 
 ---
@@ -46,122 +51,44 @@ Error `422 AsrError`:
 Request:
 ```json
 {
-  "transcript": "string",
-  "language": "hi | en | mr",
-  "shop_id": "uuid (optional)"
+  "prompt": "string (or provide transcript instead)",
+  "transcript": "optional backward-compatible alternative",
+  "language": "en | hi | mr (optional; defaults to en)",
+  "shop_id": "accepted for compatibility; ignored and not persisted"
 }
 ```
+
+Exactly one of `prompt` or `transcript` must contain non-blank text. Supplying both returns 400 `AMBIGUOUS_PROMPT`; missing, empty, or whitespace-only input returns 400 `EMPTY_PROMPT`; input over 4000 characters returns 422 `PROMPT_TOO_LONG`; malformed request fields return 422 `REQUEST_VALIDATION_ERROR`. `shop_id` is ignored, not echoed, and not persisted; Flutter does not send it. Removing it or persisting it requires D-13 sign-off.
 
 Response `200`:
 ```json
 {
-  "storefront_spec": { "$ref": "StorefrontSpec v1.0 — see data.md" },
+  "storefront_spec": { "shop_name": "string", "category": "food", "products": [] },
   "is_valid": true,
-  "entities": [
-    { "type": "SHOP_NAME | PRODUCT | PRICE | CATEGORY | HOURS | LOCATION | CONTACT | DESCRIPTION",
-      "value": "string", "confidence": 0.0 }
-  ],
-  "retry_count": 0
+  "raw_prompt": "string",
+  "invalid_fields": [ { "field": "products", "reason": "confirm the catalog against the brief" } ]
 }
 ```
 
-Response `200` (validation exhausted retries — per the 2-retry cap in `Architect.md`):
-```json
-{
-  "storefront_spec": { "...partial, best-effort..." },
-  "is_valid": false,
-  "invalid_fields": [ { "field": "contact.whatsapp", "reason": "string" } ]
-}
-```
-
-Error `422 SchemaValidationError` — only for malformed input, not for a schema that failed validation (that's a `200` with `is_valid: false`, since it's a normal, expected outcome the UI handles).
+Invalid extraction results still return HTTP 200 with `is_valid: false` and a non-empty `invalid_fields` list. Each entry is exactly `{ "field": "string", "reason": "string" }`. Malformed request fields return 422 `REQUEST_VALIDATION_ERROR`; empty or ambiguous input uses the 400 errors documented above.
 
 ---
 
 ## POST /v1/layout/generate
-**Service:** layout-service
 
-Request:
-```json
-{ "storefront_spec": { "$ref": "StorefrontSpec v1.0" } }
-```
-
-Response `200`:
-```json
-{
-  "storefront_bundle": {
-    "template_id": "food | apparel | electronics | pharmacy | services",
-    "html_s3_key": "string",
-    "version_id": "uuid"
-  }
-}
-```
-
-Error `422 LayoutError`:
-```json
-{ "error_code": "LAYOUT_NO_TEMPLATE_MATCH | LAYOUT_RENDER_FAILED", "message": "string" }
-```
-
----
+Send a StorefrontSpec object directly. Use Accept-Language with en, hi, or mr. English is the default. A successful response has JSON fields template_id and html. Content-Language identifies the selected locale. X-Storefront-Version identifies the immutable HTML artifact.
 
 ## POST /v1/qa/run
-**Service:** qa-service
 
-Request:
-```json
-{ "version_id": "uuid" }
-```
-
-Response `200`:
-```json
-{
-  "qa_report": {
-    "passed": true,
-    "total_violations": 3,
-    "repaired_count": 3,
-    "avg_repair_latency_ms": 410,
-    "violations": [
-      {
-        "rule_id": "wcag-2.2-aa-contrast-001",
-        "severity": "critical | major | minor",
-        "viewport_width": 375,
-        "was_repaired": true,
-        "repair_source": "faiss_match | llm_generated"
-      }
-    ]
-  },
-  "status": "PASSED | FAILED | REPAIRED"
-}
-```
-
-Error `500 QaViolationError` — reserved for pipeline failure (Playwright crash, FAISS unreachable), never for "violations found" — violations found is a normal `200`.
-
----
+Send version_id for a generated or repaired artifact, or html for a direct audit. Auto-repair is off by default. A successful response includes qa_report, status, and repaired_html. The report includes violation counts, repair notes, and passed. Pass uses the no-critical rule. When a repair of a stored artifact is verified, X-Storefront-Version identifies the repaired artifact and repaired_html contains that version. An unavailable browser produces an error response.
 
 ## POST /v1/publish
-**Service:** publish-service
 
-Request:
-```json
-{ "version_id": "uuid" }
-```
-
-Precondition: caller must have already received `qa_report.passed == true` — publish-service re-validates this server-side against `qa_reports` table rather than trusting the client.
-
-Response `200`:
-```json
-{ "live_url": "https://cdn.voicestorefront.app/{slug}", "published_at": "ISO 8601 timestamp" }
-```
-
-Error `409 PublishError`:
-```json
-{ "error_code": "PUBLISH_QA_NOT_PASSED | PUBLISH_S3_FAILED", "message": "string" }
-```
-
----
+Send {"version_id":"<version ID>"} and X-API-Key when the stage uses an operator key. Publish reads one immutable artifact and requires a fresh server-side QA pass on those bytes before uploading. Success returns live_url and published_at. The URL is https://{domain}/storefronts/{version_id}/index.html. An unknown version returns 404, failed QA returns 409, and an unavailable QA service blocks upload with an upstream or configuration error.
 
 ## Cross-cutting conventions for every endpoint
 - All timestamps: ISO 8601, UTC.
-- All IDs: UUIDv4.
+- Generated version IDs are UUIDv4. Caller-supplied `version_id` values must be 1-64 ASCII letters, digits, underscores, or hyphens, starting alphanumeric; invalid values return 400 (`QA_INVALID_REQUEST` or `PUBLISH_INVALID_REQUEST`) before filesystem/S3 access, while non-string values return 422 `REQUEST_VALIDATION_ERROR`.
 - All error bodies share the shape `{ "error_code": "string", "message": "string" }` — the frontend has exactly one error-parsing function (`parseApiError()` in `packages/api-client`), not one per service.
+- NLP `invalid_fields` is always a list of `{ "field": "string", "reason": "string" }` objects. Invalid extraction results return HTTP 200 with `is_valid: false` and at least one entry.
 - Pagination (only relevant to `storefronts/page.tsx` listing published sites): `?limit=&cursor=`, not offset-based.

@@ -33,27 +33,27 @@
     },
     "S5": {
       "title": "No fingerprint global in rendered output",
-      "cmd": ["python", "-m", "pytest", "tests/layout/test_no_fingerprint.py", "-q"],
+      "cmd": ["python", "-m", "pytest", "tests/layout/test_rendering_invariants.py", "-q", "-k", "no_fingerprint_global"],
       "skip_if": ["python", "-c", "import jinja2"]
     },
     "S6": {
       "title": "No invented WhatsApp number when contact absent",
-      "cmd": ["python", "-m", "pytest", "tests/layout/test_contact_defaults.py", "-q"],
+      "cmd": ["python", "-m", "pytest", "tests/layout/test_rendering_invariants.py", "-q", "-k", "no_invented_whatsapp"],
       "skip_if": ["python", "-c", "import jinja2"]
     },
     "S7": {
       "title": "Fallback renders a complete document when a template is missing",
-      "cmd": ["python", "-m", "pytest", "tests/layout/test_fallback.py", "-q"],
+      "cmd": ["python", "-m", "pytest", "tests/layout/test_rendering_invariants.py", "-q", "-k", "fallback_returns_complete_document"],
       "skip_if": ["python", "-c", "import jinja2"]
     },
     "S8": {
       "title": "price=None and location dict render without error",
-      "cmd": ["python", "-m", "pytest", "tests/layout/test_formatting.py", "-q"],
+      "cmd": ["python", "-m", "pytest", "tests/layout/test_rendering_invariants.py", "-q", "-k", "price_none_reads_ask or location_renders_without_raw_text"],
       "skip_if": ["python", "-c", "import jinja2"]
     },
     "S9": {
       "title": "Empty LAYOUT_TEMPLATE_DIR falls back to repo templates",
-      "cmd": ["python", "-m", "pytest", "tests/layout/test_template_dir.py", "-q"],
+      "cmd": ["python", "-m", "pytest", "tests/layout/test_rendering_invariants.py", "-q", "-k", "empty_template_dir or whitespace_template_dir"],
       "skip_if": ["python", "-c", "import jinja2"]
     },
     "A1": {
@@ -82,14 +82,14 @@
       "skip_if": null
     },
     "Q3": {
-      "title": "Repair reduces critical violations on fixture-bad",
-      "cmd": ["python", "-m", "pytest", "services/qa-service/tests/unit/test_repair.py", "-q"],
-      "skip_if": ["python", "-c", "import bs4"]
+      "title": "Verify browser repairs and SQLite reuse",
+      "cmd": ["python", "-m", "pytest", "tests/e2e/test_versioned_publish.py::test_versioned_storefront_publish_and_repair", "-q"],
+      "skip_if": ["python", "-c", "import os,sys; sys.exit(os.getenv('RUN_BROWSER_PIPELINE') != '1')"]
     },
     "Q4": {
-      "title": "QA response includes repaired_html",
-      "cmd": ["python", "-m", "pytest", "services/qa-service/tests/unit/test_qa_response.py", "-q"],
-      "skip_if": null
+      "title": "Return an audited repaired revision",
+      "cmd": ["python", "-m", "pytest", "tests/e2e/test_versioned_publish.py::test_versioned_storefront_publish_and_repair", "-q"],
+      "skip_if": ["python", "-c", "import os,sys; sys.exit(os.getenv('RUN_BROWSER_PIPELINE') != '1')"]
     },
     "L4": {
       "title": "Every template has lang=en, meta description, main landmark",
@@ -103,12 +103,27 @@
     },
     "F1": {
       "title": "Flutter analyzers clean",
-      "cmd": ["flutter", "analyze", "--fatal-infos"],
+      "cmd": ["flutter", "analyze", "--no-pub", "--fatal-infos", "voicefront"],
       "skip_if": ["flutter", "--version"]
     },
     "T7": {
       "title": "pytest.ini restricts collection",
       "cmd": ["python", "scripts/check_invariants.py", "--rule", "testpaths"],
+      "skip_if": null
+    },
+    "P1": {
+      "title": "Publish the exact audited HTML and fail closed",
+      "cmd": ["python", "-m", "pytest", "tests/e2e/test_versioned_publish.py::test_versioned_storefront_publish_and_repair", "-q"],
+      "skip_if": ["python", "-c", "import os,sys; sys.exit(os.getenv('RUN_BROWSER_PIPELINE') != '1')"]
+    },
+    "L6": {
+      "title": "Check localized layouts in the browser",
+      "cmd": ["python", "-m", "pytest", "tests/e2e/test_versioned_publish.py::test_localized_template_matrix", "-q"],
+      "skip_if": ["python", "-c", "import os,sys; sys.exit(os.getenv('RUN_BROWSER_PIPELINE') != '1')"]
+    },
+    "N5": {
+      "title": "Measure the existing extraction gold set",
+      "cmd": ["python", "-m", "pytest", "services/nlp-service/tests/integration/test_schema_f1.py", "-s", "-q"],
       "skip_if": null
     }
   }

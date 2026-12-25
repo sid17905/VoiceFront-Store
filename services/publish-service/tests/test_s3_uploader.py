@@ -99,3 +99,24 @@ def test_publish_storefront_fails_closed_if_invalidation_never_completes(monkeyp
          patch("core.s3_uploader._cloudfront_client", return_value=fake_cf):
         with pytest.raises(Exception):
             publish_storefront("<html></html>", "v2", "slug", "voicestorefront.app")
+
+
+@pytest.mark.parametrize("report", [
+    {"passed": "true", "critical_violations": 0},
+    {"passed": True, "critical_violations": 1},
+    {"passed": True},
+])
+def test_publish_rejects_malformed_qa_report(monkeypatch, report):
+    import httpx
+
+    from common_utils.exceptions import PublishError
+    from routers.publish import _server_side_qa_passed_check
+
+    monkeypatch.setenv("QA_URL", "http://qa.example.test")
+    response = httpx.Response(
+        200, json={"qa_report": report}, request=httpx.Request("POST", "http://qa.example.test/v1/qa/run"),
+    )
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: response)
+    with pytest.raises(PublishError) as error:
+        _server_side_qa_passed_check("<html></html>")
+    assert error.value.status_code == 502

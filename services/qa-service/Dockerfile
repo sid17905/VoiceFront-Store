@@ -4,10 +4,11 @@ WORKDIR /app
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONPATH=/app:/app/packages
-ENV PYTHONDONTWRITEBYTECODE=1
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    QA_AXE_CORE_PATH=/opt/voicefront/node_modules/axe-core/axe.min.js
 
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm && \
-    npm install -g axe-core && \
+    npm install --prefix /opt/voicefront axe-core@4.14.0 && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY services/qa-service/requirements.txt /app/requirements.txt
@@ -17,10 +18,8 @@ COPY packages /app/packages
 COPY data /app/data
 COPY services/qa-service /app/services/qa-service
 
-RUN mkdir -p /app/services/qa-service/node_modules && \
-    ln -sf /usr/local/lib/node_modules/axe-core /app/services/qa-service/node_modules/axe-core
-
-RUN useradd --create-home --uid 10001 appuser && chown -R appuser /app
+RUN useradd --create-home --uid 10001 appuser && \
+    mkdir -p /app/runtime/repaired /app/runtime/qa && chown -R appuser /app
 USER appuser
 
 WORKDIR /app/services/qa-service

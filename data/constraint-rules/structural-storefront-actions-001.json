@@ -1,0 +1,8 @@
+{
+  "rule_id": "structural-storefront-actions-001",
+  "category": "structural",
+  "check": "no_broken_storefront_actions",
+  "engine": "custom",
+  "severity": "major",
+  "notes": "Navigation fragments must resolve to a section and contact actions must have a valid target format."
+}

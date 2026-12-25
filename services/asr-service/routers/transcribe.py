@@ -12,7 +12,13 @@ from core.validation import (
     validate_audio_content,
     validate_audio_upload,
 )
-from core.whisper_engine import AsrUnavailable, mode, transcribe_audio
+from core.whisper_engine import (
+    AsrUnavailable,
+    UnsupportedLanguage,
+    mode,
+    normalize_language_hint,
+    transcribe_audio,
+)
 
 router = APIRouter()
 
@@ -63,10 +69,18 @@ async def transcribe_audio_endpoint(
         )
 
     try:
+        language_hint = normalize_language_hint(language)
+    except UnsupportedLanguage as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error_code": "ASR_UNSUPPORTED_LANGUAGE", "message": str(exc)},
+        )
+
+    try:
         result = await transcribe_audio(
             file_bytes=content,
             filename=audio_file.filename or "audio.wav",
-            language=language or None,
+            language=language_hint,
         )
     except AsrUnavailable as exc:
         # A1: never fabricate a transcript. The caller must know ASR is down.

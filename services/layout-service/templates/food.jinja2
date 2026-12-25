@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ locale }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -41,35 +41,43 @@
     .whatsapp-btn:hover { background: #1da851; }
     .phone-link { color: {{ colors.primary }}; text-decoration: underline; padding: 10px 0; }
 
-    footer { text-align: center; padding: 24px 16px; font-size: 0.8rem; color: #999; border-top: 1px solid #eee; margin-top: 32px; }
+    footer { text-align: center; padding: 24px 16px; font-size: 0.8rem; color: #475569; border-top: 1px solid #eee; margin-top: 32px; }
 
     @media (max-width: 480px) {
       .product-grid { grid-template-columns: 1fr; }
       .nav { flex-direction: column; text-align: center; }
     }
+    h1, h2, h3, p, li { overflow-wrap: anywhere; }
+    .product-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+    .nav-links { flex-wrap: wrap; }
+    .nav-links a, a.phone-link { display: inline-flex; align-items: center; min-height: 24px; }
+    .price, .product-card .price, .product-info .price { color: #303942; }
+    .whatsapp-btn, .whatsapp-btn:hover { background: #145637; color: #fff; }
+    a:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
   </style>
   {{ json_ld }}
 </head>
 <body>
   <main>
-  <nav class="nav" aria-label="Main navigation">
+  <nav class="nav" aria-label="{{ labels.navigation }}">
     <h1>{{ shop_name }}</h1>
     <div class="nav-links">
-      <a href="#products">Menu</a>
-      <a href="#hours">Hours</a>
-      <a href="#contact">Contact</a>
+      {% if products %}<a href="#products">{{ labels[category] }}</a>{% endif %}
+      {% if hours %}<a href="#hours">{{ labels.hours }}</a>{% endif %}
+      {% if has_contact %}<a href="#contact">{{ labels.contact }}</a>{% endif %}
     </div>
   </nav>
 
   {% if description %}
-  <section class="hero" aria-label="About us">
-    <h2>Welcome to {{ shop_name }}</h2>
+  <section class="hero" aria-label="{{ labels.about }}">
+    <h2>{{ shop_name }}</h2>
     <p>{{ description }}</p>
   </section>
   {% endif %}
 
-  <section class="products" id="products" aria-label="Products">
-    <h2>Our Menu</h2>
+  {% if products %}
+  <section class="products" id="products" aria-label="{{ labels[category] }}">
+    <h2>{{ labels[category] }}</h2>
     <div class="product-grid">
       {% for product in products %}
       <div class="product-card"><img src="{{ product.thumbnail }}" alt="" loading="lazy" style="width:100%;height:140px;object-fit:cover;border-radius:6px;margin-bottom:8px">
@@ -82,10 +90,11 @@
       {% endfor %}
     </div>
   </section>
+  {% endif %}
 
   {% if hours %}
-  <section class="hours" id="hours" aria-label="Opening hours">
-    <h2>Hours</h2>
+  <section class="hours" id="hours" aria-label="{{ labels.hours }}">
+    <h2>{{ labels.hours }}</h2>
     <ul>
       {% for h in hours %}
       <li>{{ h }}</li>
@@ -94,23 +103,25 @@
   </section>
   {% endif %}
 
-  <section class="contact" id="contact" aria-label="Contact information">
-    <h2>Get in Touch</h2>
+  {% if has_contact %}
+  <section class="contact" id="contact" aria-label="{{ labels.contact }}">
+    <h2>{{ labels.contact }}</h2>
     <div class="contact-links">
       {% if contact.whatsapp %}
-      <a class="whatsapp-btn" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">WhatsApp Us</a>
+      <a class="whatsapp-btn" href="https://wa.me/{{ contact.whatsapp }}" target="_blank" rel="noopener">{{ labels.whatsapp }}</a>
       {% endif %}
       {% if contact.phone %}
       <a class="phone-link" href="tel:{{ contact.phone }}">📞 {{ contact.phone }}</a>
       {% endif %}
     </div>
-    {% if location %}
+    {% if location_display %}
     <p style="margin-top: 12px; font-size: 0.9rem;">📍 {{ location_display }}</p>
     {% endif %}
   </section>
+  {% endif %}
 
   <footer>
-    <p>{{ shop_name }} &mdash; Powered by VoiceFront</p>
+    <p>{{ shop_name }} &mdash; {{ labels.byline }}</p>
   </footer>
   </main>
 </body>
