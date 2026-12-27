@@ -30,9 +30,14 @@ class StorefrontResultCard extends StatelessWidget {
         : version.passed
         ? 'passed'
         : 'failed';
-    final findings = (report?['violations'] as List? ?? [])
-        .map((item) => item['rule_id'] as String)
-        .toSet();
+    final rawFindings = report?['violations'];
+    final findings = rawFindings is List
+        ? rawFindings
+              .whereType<Map>()
+              .map((item) => item['rule_id'])
+              .whereType<String>()
+              .toSet()
+        : <String>{};
     return Card(
       key: ValueKey(version.id),
       child: Padding(
