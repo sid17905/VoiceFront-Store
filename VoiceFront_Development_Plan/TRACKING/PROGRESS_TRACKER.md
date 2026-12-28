@@ -27,7 +27,7 @@
 | `SID-05` | 2026-12-29 | Siddhesh | M08 Security | Security/auth scope and production fail-closed verification | 6h | NOT STARTED | — |
 | `AAY-05` | 2026-12-29 | Aayush | M02 ASR | Multilingual normalization, simulator and explicit failure behavior | 6h | NOT STARTED | — |
 | `DHI-05` | 2026-12-29 | Dhiren | M07 Flutter | Android voice flow and unsupported-platform behavior | 7h | NOT STARTED | — |
-| `SAR-05` | 2026-12-29 | Sarvesh | M05/M06 | SORT/LEARN SQLite verification and publish configuration validation | 6h | NOT STARTED | — |
+| `SAR-05` | 2026-12-29 | Sarvesh | M05/M06 | SORT/LEARN SQLite verification and publish configuration validation | 6h | COMPLETED | SQLite history/learn failures fail softly (corrupt/unwritable/locked DB), stale unsupported patches are never reused, ranking is stable, and incomplete publish configuration fails closed before upload. QA `39 passed`, publish `26 passed`, browser publish/repair E2E `1 passed`; evidence in `TRACKING/SAR-05_SQLITE_PUBLISH_CONFIG_EVIDENCE.md`. |
 | `SID-06` | 2026-12-30 | Siddhesh | M08 Data/Security | Persistence decision and unused-helper closure | 5h | NOT STARTED | — |
 | `AAY-06` | 2026-12-30 | Aayush | M03 NLP | Fallback multilingual extraction and fixture evaluation | 6h | NOT STARTED | — |
 | `DHI-06` | 2026-12-30 | Dhiren | M07 Flutter | Draft editing, localization and invalid-field UX | 6h | NOT STARTED | — |

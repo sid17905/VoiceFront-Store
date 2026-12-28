@@ -71,6 +71,13 @@ def publish(payload: PublishRequest, request: Request) -> PublishResponse:
     if not re.fullmatch(r"[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+", domain):
         raise PublishError("PUBLISH_NOT_CONFIGURED", "A CloudFront hostname is required.", status_code=503)
 
+    if not os.getenv("PUBLISH_S3_BUCKET", "").strip() or not os.getenv("PUBLISH_CLOUDFRONT_DIST_ID", "").strip():
+        raise PublishError("PUBLISH_NOT_CONFIGURED", "S3 and CloudFront configuration is required.", status_code=503)
+
+    region = os.getenv("PUBLISH_AWS_REGION", "").strip()
+    if not re.fullmatch(r"[a-z]{2}(?:-[a-z]+)+-[0-9]+", region):
+        raise PublishError("PUBLISH_NOT_CONFIGURED", "A valid AWS region is required.", status_code=503)
+
     result = publish_storefront(html, payload.version_id, payload.version_id, domain)
     logger.info("publish version=%s status=complete", payload.version_id)
     return PublishResponse(live_url=result.live_url, published_at=result.published_at)

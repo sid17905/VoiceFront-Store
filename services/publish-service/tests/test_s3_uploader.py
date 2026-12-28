@@ -161,3 +161,85 @@ def test_publish_never_uploads_when_qa_fails_or_is_unavailable(monkeypatch):
         publish_router.publish(publish_router.PublishRequest(version_id="v1"), type("Req", (), {"headers": {}})())
     assert error.value.status_code == 502
     upload.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("domain", "bucket", "distribution", "region"),
+    [
+        (None, "bucket", "DIST", "ap-south-1"),
+        ("invalid domain", "bucket", "DIST", "ap-south-1"),
+        ("storefront.example.test", None, "DIST", "ap-south-1"),
+        ("storefront.example.test", "bucket", None, "ap-south-1"),
+        ("storefront.example.test", "bucket", "DIST", None),
+        ("storefront.example.test", "bucket", "DIST", ""),
+        ("storefront.example.test", "bucket", "DIST", "not-a-region"),
+    ],
+)
+def test_publish_rejects_missing_or_invalid_configuration_before_upload(
+    monkeypatch, domain, bucket, distribution, region
+):
+    import httpx
+
+    from common_utils.exceptions import PublishError
+    from routers import publish as publish_router
+
+    monkeypatch.setattr(publish_router, "load_bundle", lambda version_id: "<html>audited</html>")
+    upload = MagicMock()
+    monkeypatch.setattr(publish_router, "publish_storefront", upload)
+    monkeypatch.setenv("QA_URL", "http://qa.example.test")
+    for name, value in (
+        ("PUBLISH_DOMAIN", domain),
+        ("PUBLISH_S3_BUCKET", bucket),
+        ("PUBLISH_CLOUDFRONT_DIST_ID", distribution),
+        ("PUBLISH_AWS_REGION", region),
+    ):
+        if value is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, value)
+    response = httpx.Response(
+        200,
+        json={"qa_report": {"passed": True, "critical_violations": 0}},
+        request=httpx.Request("POST", "http://qa.example.test/v1/qa/run"),
+    )
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: response)
+
+    with pytest.raises(PublishError) as error:
+        publish_router.publish(
+            publish_router.PublishRequest(version_id="v1"), type("Req", (), {"headers": {}})()
+        )
+
+    assert error.value.error_code == "PUBLISH_NOT_CONFIGURED"
+    assert error.value.status_code == 503
+    upload.assert_not_called()
+
+
+def test_publish_rejects_unset_region_before_upload(monkeypatch):
+    import httpx
+
+    from common_utils.exceptions import PublishError
+    from routers import publish as publish_router
+
+    monkeypatch.setattr(publish_router, "load_bundle", lambda version_id: "<html>audited</html>")
+    upload = MagicMock()
+    monkeypatch.setattr(publish_router, "publish_storefront", upload)
+    monkeypatch.setenv("QA_URL", "http://qa.example.test")
+    monkeypatch.setenv("PUBLISH_DOMAIN", "storefront.example.test")
+    monkeypatch.setenv("PUBLISH_S3_BUCKET", "bucket")
+    monkeypatch.setenv("PUBLISH_CLOUDFRONT_DIST_ID", "DIST")
+    monkeypatch.delenv("PUBLISH_AWS_REGION", raising=False)
+    response = httpx.Response(
+        200,
+        json={"qa_report": {"passed": True, "critical_violations": 0}},
+        request=httpx.Request("POST", "http://qa.example.test/v1/qa/run"),
+    )
+    monkeypatch.setattr(httpx, "post", lambda *args, **kwargs: response)
+
+    with pytest.raises(PublishError) as error:
+        publish_router.publish(
+            publish_router.PublishRequest(version_id="v1"), type("Req", (), {"headers": {}})()
+        )
+
+    assert error.value.error_code == "PUBLISH_NOT_CONFIGURED"
+    assert error.value.status_code == 503
+    upload.assert_not_called()
