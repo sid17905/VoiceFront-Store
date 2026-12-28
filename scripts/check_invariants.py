@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "build",
+SKIP_DIRS = {".git", "branches", "node_modules", ".venv", "venv", "__pycache__", "build",
              ".dart_tool", ".pytest_cache", "scrapy", "temp_fresh", ".idea"}
 
 PY = "*.py"
