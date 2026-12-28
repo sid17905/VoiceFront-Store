@@ -1,4 +1,4 @@
-# CLAUDE.md — Agent operating instructions
+# AGENTS.md — Agent operating instructions
 
 1. **Read first:** `docs/INVARIANTS.md` (what not to change) and `docs/DECISIONS.md`
    (what not to decide). Invariant IDs are stable; reference them in PR descriptions.

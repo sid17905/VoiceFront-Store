@@ -1,5 +1,3 @@
-from unittest.mock import patch
-
 from fastapi import Response
 
 from common_utils.bundles import VERSION_HEADER

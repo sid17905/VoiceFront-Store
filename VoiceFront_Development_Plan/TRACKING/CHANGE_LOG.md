@@ -51,8 +51,22 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
 |---|---|---|---|---|---|---|
+| 2026-12-25 | Dhiren | Finding / Evidence | `DHI-02` | `violations` entries in `qa_report` were not validated; the result card cast each item to `rule_id as String` | QA `violations` entries are validated (malformed entries yield 502 `INVALID_RESPONSE`) and result-card finding parsing is defensive; added malformed-violation contract test (9 Flutter tests total) | Re-verified on 2026-12-25 with Flutter 3.47.2 / Dart 3.13.2: `flutter analyze --fatal-infos` reported no issues and `flutter test` passed all 9 tests. |
+| 2026-12-25 | Dhiren | Blocker | `B-012` | Open | Resolved | Flutter 3.47.2 SDK matched to CI was available; analyze and 9 tests passed. |
 | 2026-12-25 | Sarvesh | Status / Evidence | `SAR-03` / 2026-12-26 / Sarvesh | NOT STARTED | COMPLETED | Audited all 19 active rules: 10 axe-core + 9 custom, all mapped; unknown custom checks now raise `QA_RULE_NOT_IMPLEMENTED`; direct browser audits produced 10 findings on `fixture-good.html` and 65 on `fixture-bad.html`; release scope remains 19 rules. |
 | 2026-12-25 | Sarvesh | Status / Evidence | `SAR-04` / 2026-12-28 / Sarvesh | NOT STARTED | COMPLETED | Added repair-confirmation/fact-preservation and byte-identity tests; browser E2E verified repaired-version headers, exact uploaded bytes, 409 failed-QA rejection, and 502 unavailable-QA rejection with no upload. QA 33 passed, publish 18 passed, browser E2E 2 passed. |
+
+## Integration Evidence — 2026-12-26
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-26 | Siddhesh | Integration | `AAY-01`, `AAY-02`, `DHI-02`, `SAR-01`..`SAR-04` | Branches diverged from `main` | Teammate work integrated into `main` | Fetched `origin/Aayush`, `origin/Dhiren`, and `origin/Sarvesh` into `branches/` worktrees. Aayush's `whisper_engine.py` fail-closed tenacity fix is already present on `main` (`e1692a0`) and verified (ASR 26 passed). Integrated Dhiren's DHI-02 QA `violations` shape validation, defensive result-card parsing, and 9th Flutter contract test. Integrated Sarvesh's SAR-01..04 browser-channel helper, fail-closed unknown custom check, rule-inventory/repair-contract/byte-identity tests, and evidence docs. Measured on `main`: contract 63 passed, root 168 passed / 3 skipped, NLP 7 passed, ASR 26 passed, QA 33 passed, publish 18 passed, browser E2E 2 passed, Flutter analyze clean and 9 tests passed. |
+
+## Integration Evidence — 2026-12-27
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-27 | Siddhesh | Status / Evidence | `SID-04` / 2026-12-28 / Siddhesh | `NOT STARTED` | `COMPLETED` | Added `INTEGRATION/M1_INTEGRATION_CHECKPOINT.md` with lifecycle diagram and measured health/lifecycle evidence. All five `/health` endpoints returned 200; offline NLP fallback -> layout returned UUIDv4 version with byte-matching generated bundle; QA stored a repaired revision separately; publish enforced fresh QA and uploaded exact bytes with stubbed AWS; `I-A6` import check passed. Measured on `main`: root `174 passed, 4 skipped`, contract `63 passed`, browser lifecycle `1 passed`, `tests/e2e/test_versioned_publish.py` `2 passed`, `docker-compose config` exit 0. Docker daemon unavailable (`B-014`). |
 
 ## Change Entry Template
 

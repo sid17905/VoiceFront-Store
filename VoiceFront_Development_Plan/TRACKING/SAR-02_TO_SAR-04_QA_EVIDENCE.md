@@ -40,7 +40,7 @@ All 19 active JSON files under `data/constraint-rules/` map to an implementation
 - `services/publish-service/tests/test_s3_uploader.py` verifies uploaded `Body` bytes equal the audited UTF-8 HTML bytes, and failed/unavailable QA never calls `publish_storefront()`.
 - `tests/e2e/test_versioned_publish.py` verifies the repaired bundle version header, byte-identical S3 upload, 409 failed-QA rejection, and 502 unavailable-QA rejection.
 
-## Commands and Results
+## Commands and Results (Sarvesh branch)
 
 | Command | Result |
 |---|---|
@@ -55,3 +55,17 @@ All 19 active JSON files under `data/constraint-rules/` map to an implementation
 - Browser proof used system Google Chrome via `QA_CHROMIUM_CHANNEL=chrome` and pinned `axe-core@4.14.0` in ignored `services/qa-service/node_modules/`.
 - Windows pytest default temp directories were not writable in this environment; the E2E was run with a workspace-local `--basetemp`.
 - Full five-service dependency resolution has a pre-existing Playwright constraint conflict (`layout-service` requires `>=1.49.1`, QA pins `1.47.0`); this was not changed in SAR-02..04.
+
+## Integration verification — main (2026-12-26)
+
+After integrating the branch changes into `main`, the following commands were measured on 2026-12-26 (workspace-local `--basetemp`, `-p no:cacheprovider`):
+
+| Command | Result |
+|---|---|
+| `python -m pytest tests -q` from `services/qa-service` | `33 passed` |
+| `python -m pytest tests -q` from `services/publish-service` | `18 passed` |
+| `python -m pytest tests/contract -q` from repository root | `63 passed` |
+| `python -m pytest tests -q` from repository root | `168 passed, 3 skipped` |
+| `RUN_BROWSER_PIPELINE=1 QA_CHROMIUM_CHANNEL=chrome python -m pytest tests/e2e/test_versioned_publish.py -q --basetemp .tmp/e2e -p no:cacheprovider` | `2 passed` (142.96s) |
+
+The browser E2E was rerun on `main` during this integration pass (`2 passed`). The direct fixture audit counts above (`fixture-good.html`: 10 findings; `fixture-bad.html`: 65 findings) remain Sarvesh's branch evidence and were not re-measured separately during integration.

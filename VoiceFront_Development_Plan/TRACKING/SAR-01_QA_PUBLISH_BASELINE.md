@@ -72,3 +72,13 @@ Run from `services/publish-service`: `13 passed`.
 - `B-009`: Local axe-core asset absent.
 - `B-010`: QA service requirements omit `beautifulsoup4`.
 - `B-011`: `tests/e2e/test_versioned_publish.py` missing.
+
+## Integration note — main (2026-12-26)
+
+This baseline was captured on the `Sarvesh` branch at `e8a586b`. Its branch-local blockers are resolved on `main`, measured on 2026-12-26:
+
+- `B-009`: `services/qa-service/node_modules/axe-core/axe.min.js` is present.
+- `B-010`: `services/qa-service/requirements.txt` includes `beautifulsoup4>=4.12`.
+- `B-011`: `tests/e2e/test_versioned_publish.py` is present.
+- `B-004`: resolved on `main` by the deterministic resource policy in `services/qa-service/core/detect_engine.py`.
+- `B-003`: channel selection now uses `_chromium_launch_kwargs()`; system Chrome remains the documented workaround.

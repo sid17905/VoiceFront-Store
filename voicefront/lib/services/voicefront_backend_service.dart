@@ -254,6 +254,18 @@ class VoiceFrontBackendService {
         message: 'The QA response did not match the report contract.',
       );
     }
+    final violations = report['violations'];
+    if (violations is! List ||
+        violations.any(
+          (item) =>
+              item is! Map<String, dynamic> || item['rule_id'] is! String,
+        )) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The QA response did not match the report contract.',
+      );
+    }
     final repairId = response.headers['x-storefront-version']?.trim();
     final html = body['repaired_html'];
     if (html != null && html is! String) {

@@ -43,7 +43,7 @@ def test_upload_bundle_calls_put_object_with_expected_args():
 
 
 def test_upload_bundle_preserves_exact_audited_bytes():
-    html = '<!doctype html><html lang="hi"><body>à¤šà¤¾à¤¯ â‚¹20</body></html>'
+    html = '<!doctype html><html lang="hi"><body>चाय ₹20</body></html>'
     fake_client = MagicMock()
     with patch("core.s3_uploader._s3_client", return_value=fake_client):
         upload_bundle(html, "exact-bytes")

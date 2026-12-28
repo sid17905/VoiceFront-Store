@@ -1,4 +1,18 @@
-"""Immutable HTML artifacts shared by layout, QA, and publishing."""
+"""Immutable HTML artifacts shared by layout, QA, and publishing.
+
+Directories (env-overridable so every service can point at the same volume):
+
+- generated: ``LAYOUT_BUNDLE_DIR`` (default ``.voicefront/bundles/generated``)
+- repaired:  ``QA_REPAIRED_BUNDLE_DIR`` (default ``.voicefront/bundles/repaired``)
+- seed:      ``data/seed/rendered_bundles`` (read-only fixtures)
+
+``store_bundle`` allocates a fresh UUIDv4 filename and never overwrites an
+existing artifact. Layout emits that id in ``X-Storefront-Version``; QA emits a
+separate repaired id when a re-audited repair is stored. ``load_bundle``
+resolves generated, then repaired, then seed, so a caller-supplied id present
+in both generated and repaired resolves to the generated artifact (layout ids
+are unique UUIDs, so this only affects manually colliding ids).
+"""
 
 import os
 from pathlib import Path

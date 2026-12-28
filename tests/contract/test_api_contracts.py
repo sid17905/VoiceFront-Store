@@ -112,6 +112,26 @@ def test_request_validation_uses_shared_error_envelope(service, path, request_kw
     assert_error_envelope(response, "REQUEST_VALIDATION_ERROR")
 
 
+@pytest.mark.parametrize("status_code,error_code", [
+    (413, "REQUEST_TOO_LARGE"),
+    (502, "BAD_GATEWAY"),
+    (503, "SERVICE_UNAVAILABLE"),
+    (504, "GATEWAY_TIMEOUT"),
+])
+def test_http_fallbacks_use_standard_error_codes(status_code, error_code):
+    from fastapi import HTTPException
+
+    app = create_app("contract-test", "1.0.0")
+
+    @app.get("/fallback")
+    async def fallback():
+        raise HTTPException(status_code=status_code)
+
+    response = TestClient(app).get("/fallback")
+    assert response.status_code == status_code
+    assert_error_envelope(response, error_code)
+
+
 def test_unknown_route_uses_shared_error_envelope():
     response = load_app("nlp-service").get("/v1/does-not-exist")
     assert response.status_code == 404

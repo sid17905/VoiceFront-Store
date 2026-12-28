@@ -87,7 +87,7 @@ def load_rules(rules_dir: str | Path = DEFAULT_RULES_DIR) -> list[dict]:
             rules.append(json.load(f))
     if not rules:
         raise QaViolationError(
-            "QA_NO_RULES_LOADED", f"No constraint rules found in {rules_dir}"
+            "QA_DETECT_PIPELINE_FAILURE", "The browser audit could not complete."
         )
     return rules
 
@@ -113,9 +113,8 @@ def _run_axe(page, rules: list[dict]) -> list[dict]:
     doesn't silently become a "violation" no one signed off on)."""
     if not AXE_CORE_JS_PATH.exists():
         raise QaViolationError(
-            "QA_AXE_CORE_MISSING",
-            f"axe-core not found at {AXE_CORE_JS_PATH} -- run `npm install axe-core` "
-            "in services/qa-service/ first.",
+            "QA_DETECT_PIPELINE_FAILURE",
+            "The browser audit could not complete.",
         )
     axe_index = _index_axe_rules(rules)
     axe_rule_ids = list(axe_index.keys())
@@ -261,6 +260,19 @@ def _install_resource_policy(page, blocked_resources: list[str]) -> None:
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
+
+def _chromium_launch_kwargs() -> dict[str, Any]:
+    """Return explicit Playwright launch options from the environment.
+
+    ``QA_CHROMIUM_CHANNEL=chrome`` selects an installed browser channel (for
+    example system Chrome) when Playwright's managed Chromium is unavailable.
+    An unset or blank value preserves Playwright's default managed-browser
+    behavior. Invalid channels are intentionally left for Playwright to reject
+    rather than silently falling back to another browser.
+    """
+    channel = os.getenv(CHROMIUM_CHANNEL_ENV, "").strip()
+    return {"channel": channel} if channel else {}
+
 
 def _chromium_launch_kwargs() -> dict[str, Any]:
     """Return explicit Playwright launch options from the environment.
