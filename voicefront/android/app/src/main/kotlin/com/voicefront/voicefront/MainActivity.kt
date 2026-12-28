@@ -17,8 +17,10 @@ class MainActivity : FlutterActivity() {
     private var capture: Thread? = null
     private var audio = ByteArrayOutputStream()
     @Volatile private var recording = false
+    private var pendingStartResult: MethodChannel.Result? = null
     private val rate = 16000
     private val maxBytes = rate * 2 * 30
+    private val permissionRequest = 201
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -32,12 +34,38 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != permissionRequest) return
+        val result = pendingStartResult ?: return
+        pendingStartResult = null
+        if (grantResults.isNotEmpty() &&
+            grantResults[0] == PackageManager.PERMISSION_GRANTED
+        ) {
+            startRecordingWithPermission(result)
+        } else {
+            result.error("permission_denied", "Microphone permission was denied.", null)
+        }
+    }
+
     private fun startRecording(result: MethodChannel.Result) {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 201)
-            result.error("permission", "Microphone permission is required.", null)
+            if (pendingStartResult != null) {
+                result.error("busy", "A permission request is already running.", null)
+                return
+            }
+            pendingStartResult = result
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), permissionRequest)
             return
         }
+        startRecordingWithPermission(result)
+    }
+
+    private fun startRecordingWithPermission(result: MethodChannel.Result) {
         if (recorder != null) {
             result.error("busy", "A recording is already running.", null)
             return
@@ -82,7 +110,7 @@ class MainActivity : FlutterActivity() {
     private fun stopRecording(result: MethodChannel.Result?) {
         val active = recorder
         if (active == null) {
-            result?.error("audio", "No recording is available.", null)
+            result?.error("no_recording", "No recording is available.", null)
             return
         }
         recorder = null
@@ -97,7 +125,7 @@ class MainActivity : FlutterActivity() {
             if (result != null) {
                 val pcm = bytes.toByteArray()
                 runOnUiThread {
-                    if (pcm.isEmpty()) result.error("audio", "The recording was empty.", null)
+                    if (pcm.isEmpty()) result.error("empty", "The recording was empty.", null)
                     else result.success(wave(pcm))
                 }
             }

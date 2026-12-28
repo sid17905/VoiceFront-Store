@@ -28,6 +28,41 @@ class VoiceFrontCopy {
       'माइक्रोफ़ोन की अनुमति दें या टेक्स्ट लिखें।',
       'मायक्रोफोनला परवानगी द्या किंवा मजकूर लिहा.',
     ],
+    'microphonePermission': [
+      'Microphone access was denied. Allow it in device settings or type instead.',
+      'माइक्रोफ़ोन की अनुमति अस्वीकार कर दी गई। डिवाइस सेटिंग्स में अनुमति दें या टेक्स्ट लिखें।',
+      'मायक्रोफोन परवानगी नाकारली गेली. डिव्हाइस सेटिंग्जमध्ये परवानगी द्या किंवा मजकूर लिहा.',
+    ],
+    'recordingUnsupported': [
+      'Voice recording is available only in the Android app. Type your request instead.',
+      'वॉइस रिकॉर्डिंग केवल Android ऐप में उपलब्ध है। इसके बजाय अपना अनुरोध टाइप करें।',
+      'व्हॉइस रेकॉर्डिंग फक्त Android अॅपमध्ये उपलब्ध आहे. त्याऐवजी तुमची विनंती टाइप करा.',
+    ],
+    'recordingBusy': [
+      'A recording is already running. Stop it before starting another.',
+      'एक रिकॉर्डिंग पहले से चल रही है। दूसरी शुरू करने से पहले उसे रोकें।',
+      'रेकॉर्डिंग आधीच सुरू आहे. दुसरी सुरू करण्यापूर्वी ती थांबवा.',
+    ],
+    'recordingUnavailable': [
+      'The microphone could not start. Check device audio and try again, or type instead.',
+      'माइक्रोफ़ोन शुरू नहीं हो सका। डिवाइस ऑडियो जाँचें और फिर कोशिश करें, या टेक्स्ट लिखें।',
+      'मायक्रोफोन सुरू होऊ शकला नाही. डिव्हाइस ऑडिओ तपासा आणि पुन्हा प्रयत्न करा, किंवा मजकूर लिहा.',
+    ],
+    'recordingEmpty': [
+      'No audio was recorded. Try again or type instead.',
+      'कोई ऑडियो रिकॉर्ड नहीं हुआ। फिर कोशिश करें या टेक्स्ट लिखें।',
+      'कोणताही ऑडिओ रेकॉर्ड झाला नाही. पुन्हा प्रयत्न करा किंवा मजकूर लिहा.',
+    ],
+    'asrUnavailable': [
+      'Live transcription is unavailable. Type your request instead.',
+      'लाइव प्रतिलेख उपलब्ध नहीं है। इसके बजाय अपना अनुरोध टाइप करें।',
+      'थेट लिप्यंतरण उपलब्ध नाही. त्याऐवजी तुमची विनंती टाइप करा.',
+    ],
+    'noSpeech': [
+      'No speech was recognized. Try again or type instead.',
+      'कोई बोली पहचानी नहीं गई। फिर कोशिश करें या टेक्स्ट लिखें।',
+      'कोणतेही भाषण ओळखले गेले नाही. पुन्हा प्रयत्न करा किंवा मजकूर लिहा.',
+    ],
     'asrError': [
       'Transcription failed. Try again or type instead.',
       'प्रतिलेख नहीं बन सका। फिर कोशिश करें या टेक्स्ट लिखें।',
