@@ -4,7 +4,7 @@
 **Phase:** Phase 1 - Contracts and Core Stabilization  
 **Track:** Layout Rendering and Flutter Client Engineer  
 **Task:** `DHI-03` — Complete localized approved-component rendering  
-**Priority / effort / status:** P0 / 7h / NOT STARTED
+**Priority / effort / status:** P0 / 7h / COMPLETED
 
 > Daily note: No holiday was confirmed; treat as a working day with a compressed integration window.
 
@@ -25,7 +25,7 @@ Ensure component-library rendering respects the requested locale instead of hard
 | Module | M04 Layout |
 | Priority | P0 |
 | Estimated effort | 7h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -175,13 +175,13 @@ Report format: criterion-by-criterion PASS/FAIL/BLOCKED; commands and results; n
 
 Submit this report at end of day:
 
-- Completed tasks with task IDs and evidence:
-- Incomplete tasks with reason and remaining work:
-- Modified/added files:
-- Tests executed and exact results:
-- Commit or change reference, if available:
-- Actual failures encountered:
-- New findings or decisions needed:
-- Blockers and affected tasks/owners:
-- Carry-forward task IDs and proposed revised date:
-- Next-day requirements and handoff notes:
+- Completed tasks with task IDs and evidence: `DHI-03` completed. `render_components()` now accepts `locale`, builds locale-aware context, declares the requested supported locale in `<html lang>`, localizes static approved-component labels in memory without editing the read-only library, and passes the locale through missing-component fallbacks. Router passes the normalized locale when component mode is enabled.
+- Incomplete tasks with reason and remaining work: None for `DHI-03`.
+- Modified/added files: `services/layout-service/core/renderer.py`, `services/layout-service/routers/generate.py`, `services/layout-service/tests/test_components.py`, `services/layout-service/tests/test_render.py`.
+- Tests executed and exact results: `uv run --python 3.12 --with "pytest==8.3.3" --with "fastapi==0.115.0" --with "pydantic==2.9.2" --with "jinja2==3.1.4" python -m pytest tests -q` from `services/layout-service` -> `7 passed`; `python -m pytest tests/layout -q` (same ephemeral uv command from repository root) -> `49 passed`; `python -m pytest tests/layout/test_xss.py -q` -> `9 passed`; 5-category x 3-locale render smoke -> PASS.
+- Commit or change reference, if available: `origin/main` merged into `Dhiren` at `50b69e8`; DHI-03 code changes are in the working tree, not committed.
+- Actual failures encountered: Host Python initially lacked `pytest` (`No module named pytest`); resolved by using an ephemeral `uv` Python 3.12 environment with pinned test dependencies. One initial test expectation for the existing English component label was corrected to `Hours` instead of the monolithic label `Opening hours`.
+- New findings or decisions needed: None. Component-library files remain read-only; localization is applied to template source in memory before Jinja rendering.
+- Blockers and affected tasks/owners: None.
+- Carry-forward task IDs and proposed revised date: None for `DHI-03`; `DHI-04` remains next on the Dhiren plan.
+- Next-day requirements and handoff notes: DHI-04 can run the category x locale matrix using both component and monolithic paths; component mode now renders `en`, `hi`, and `mr` with the requested locale and preserves escaping and fallback behavior.

@@ -70,6 +70,14 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 |---|---|---|---|---|---|---|
 | 2026-12-27 | Siddhesh | Status / Evidence | `SID-04` / 2026-12-28 / Siddhesh | `NOT STARTED` | `COMPLETED` | Added `INTEGRATION/M1_INTEGRATION_CHECKPOINT.md` with lifecycle diagram and measured health/lifecycle evidence. All five `/health` endpoints returned 200; offline NLP fallback -> layout returned UUIDv4 version with byte-matching generated bundle; QA stored a repaired revision separately; publish enforced fresh QA and uploaded exact bytes with stubbed AWS; `I-A6` import check passed. Measured on `main`: root `174 passed, 4 skipped`, contract `63 passed`, browser lifecycle `1 passed`, `tests/e2e/test_versioned_publish.py` `2 passed`, `docker-compose config` exit 0. Docker daemon unavailable (`B-014`). |
 
+## Status Update - 2026-12-28
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-28 | Dhiren | Status | `DHI-03` / 2026-12-26 / Dhiren | `NOT STARTED` | `IN PROGRESS` | Started the explicitly requested Dhiren 2026-12-26 daily execution sheet after merging `origin/main` into `Dhiren`. |
+| 2026-12-28 | Dhiren | Integration | `Dhiren` branch | Behind `origin/main` | `origin/main` merged at `50b69e8` | Fetched `origin/main` (`5b46e1a`) and merged it into `Dhiren`; preserved both branches' tracking evidence while resolving conflicts. |
+| 2026-12-28 | Dhiren | Status / Evidence | `DHI-03` / 2026-12-26 / Dhiren | `IN PROGRESS` | `COMPLETED` | `render_components()` now honors `locale`, emits the requested `<html lang>`, localizes approved-component labels in memory, and preserves locale through fallback rendering; router passes locale when component mode is enabled. Added en/hi/mr component, fallback, escaping, monolithic-locale, and router tests. Layout-service `7 passed`; root layout `49 passed`; safe-render `9 passed`; 5x3 matrix smoke PASS. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |

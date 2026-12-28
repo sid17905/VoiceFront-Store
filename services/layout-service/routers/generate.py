@@ -11,14 +11,13 @@ import os
 import re
 import unicodedata
 
-from fastapi import APIRouter, Header, HTTPException, Response
-from pydantic import BaseModel
-
 from common_utils.bundles import VERSION_HEADER, store_bundle
 from core.component_picker import pick_components
 from core.palette_engine import get_palette
 from core.renderer import render, render_components
 from core.template_classifier import select_template
+from fastapi import APIRouter, Header, HTTPException, Response
+from pydantic import BaseModel
 from schemas.entity_types import StorefrontSpec
 
 router = APIRouter()
@@ -88,8 +87,13 @@ def generate_layout(
         )
 
     try:
-        if locale == "en" and os.getenv("LAYOUT_APPROVED_COMPONENTS") == "1":
-            html = render_components(spec_dict, palette, pick_components(spec_dict))
+        if os.getenv("LAYOUT_APPROVED_COMPONENTS") == "1":
+            html = render_components(
+                spec_dict,
+                palette,
+                pick_components(spec_dict),
+                locale=locale,
+            )
         else:
             html = render(template_id, spec_dict, palette, locale=locale)
         version_id = store_bundle(html)
