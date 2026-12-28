@@ -37,10 +37,12 @@ Flutter text/Android WAV
 
 ## Security and Auth Boundaries
 
-- `X-API-Key` protects publish and scrape when `INTERNAL_API_KEY` is set; production fails closed if missing.
-- Fixed-window rate limits and request body caps apply to public routes.
+- `X-API-Key` protects `POST /v1/publish` and `POST /v1/layout/scrape` when `INTERNAL_API_KEY` is set. Missing or invalid keys return `401 UNAUTHORIZED`; `ENV=production` with an unset or blank key fails closed with `503 AUTH_NOT_CONFIGURED`.
+- Development (`ENV=dev`) intentionally permits a missing key so local/offline flows work; production deployments must configure `INTERNAL_API_KEY` and explicit `ALLOWED_ORIGINS`.
+- Per-route rate limits (60-second window; D-18 values) and request body caps apply to public routes. Body caps are enforced for declared `Content-Length` and for chunked bodies without `Content-Length`. Rate-limit state is per-process and in-memory, so effective limits multiply by the number of replicas; `X-Forwarded-For` must be sanitized by a trusted proxy before direct internet exposure.
+- CORS defaults to explicit `http://localhost:3000,http://localhost:8080` origins with credentials disabled; `ALLOWED_ORIGINS` supplies an explicit comma-separated allow-list. A wildcard origin is not a default and must not be used in production.
 - All caller-controlled HTML paths are escaped; JSON-LD escapes script termination; scrape URLs reject private/loopback targets.
-- There is no end-user account authentication, role model or multi-tenancy in the current application.
+- There is no end-user account authentication, role model, JWT/session layer or multi-tenancy in the current application; these remain deferred and must not be claimed as implemented.
 
 ## Current Implementation vs Deferred Abstract Features
 
