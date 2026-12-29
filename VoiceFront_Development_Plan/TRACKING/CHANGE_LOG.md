@@ -68,6 +68,12 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 |---|---|---|---|---|---|---|
 | 2026-12-27 | Siddhesh | Status / Evidence | `SID-04` / 2026-12-28 / Siddhesh | `NOT STARTED` | `COMPLETED` | Added `INTEGRATION/M1_INTEGRATION_CHECKPOINT.md` with lifecycle diagram and measured health/lifecycle evidence. All five `/health` endpoints returned 200; offline NLP fallback -> layout returned UUIDv4 version with byte-matching generated bundle; QA stored a repaired revision separately; publish enforced fresh QA and uploaded exact bytes with stubbed AWS; `I-A6` import check passed. Measured on `main`: root `174 passed, 4 skipped`, contract `63 passed`, browser lifecycle `1 passed`, `tests/e2e/test_versioned_publish.py` `2 passed`, `docker-compose config` exit 0. Docker daemon unavailable (`B-014`). |
 
+## Implementation Evidence â€” 2026-12-28
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-28 | Sarvesh | Status / Evidence | `SAR-05` / 2026-12-29 / Sarvesh | `NOT STARTED` | `COMPLETED` | SQLite history/learning now tolerate corrupt, unwritable and locked databases without crashing QA; stale or unsupported learned rows are filtered by requested rule and deterministic fixer; SORT tie behavior is verified; publish requires domain, S3 bucket, CloudFront distribution and valid region before upload. Measured: QA `39 passed`, publish `26 passed`, browser versioned publish/repair E2E `1 passed`, schema drift PASS. Evidence in `TRACKING/SAR-05_SQLITE_PUBLISH_CONFIG_EVIDENCE.md`. |
+
 ## Security Evidence — 2026-12-28
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
@@ -76,6 +82,13 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-28 | Siddhesh | Scope / Decision | `D-03`, `SID-05` | API-key scope with rate limits | Confirmed API-key-only scope | End-user account authentication, roles, JWT/session handling and multi-tenancy remain deferred; architecture documentation now states this explicitly and makes no user-auth claim. |
 | 2026-12-28 | Siddhesh | Finding / Decision | `D-08`, `SID-05` | D-08 wording says `X-Internal-Token` | Current contract/implementation use `X-API-Key`; reconciliation needed | `docs/DECISIONS.md` D-08 conflicts with D-03 and the fixed API contract. No header or contract was changed silently; human/owner confirmation is needed to update D-08 wording. |
 | 2026-12-28 | Siddhesh | Blocker | `B-015`, `SID-05`, `SID-08`, `SID-10` | Not recorded | OPEN residual risk | `RateLimiter` state is per-process/in-memory (effective limits multiply by replicas) and `_client_ip()` trusts the first `X-Forwarded-For` value. Recorded in `BLOCKER_LOG.md`; no SID-05 acceptance blocker. |
+
+## Implementation Evidence — 2026-12-29
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-29 | Sarvesh | Scope / Decision | `SAR-06`, `D-09`, `D-07`, `I-A7` | Learning scope ambiguous | SQLite verified-patch reuse confirmed; FAISS/CodeBERT deferred unless scope changes | The implemented learning mechanism is `history.py` + `learn_engine.py` SQLite reuse of confirmed fixes; no FAISS/CodeBERT dependency or index claims are made. |
+| 2026-12-29 | Sarvesh | Status / Evidence | `SAR-06` / 2026-12-30 / Sarvesh | `NOT STARTED` | `COMPLETED` | Added S3/CloudFront safety verification: CloudFront hostname validation occurs before upload, polling client errors are wrapped as `PUBLISH_S3_FAILED`/`502`, timeout no longer reports a live URL, and tests cover upload → invalidate → poll ordering, prefix isolation, and traversal rejection. Measured: publish `35 passed`, QA `39 passed`, validator/security `28 passed`; evidence in `TRACKING/SAR-06_S3_CLOUDFRONT_SAFETY_EVIDENCE.md`. |
 
 ## Change Entry Template
 

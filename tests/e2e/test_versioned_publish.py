@@ -91,6 +91,7 @@ def test_versioned_storefront_publish_and_repair(tmp_path):
         PUBLISH_DOMAIN="storefront.example.test",
         PUBLISH_CLOUDFRONT_DIST_ID="TEST",
         PUBLISH_S3_BUCKET="voicefront-test",
+        PUBLISH_AWS_REGION="ap-south-1",
         CAPTURED_UPLOAD=str(uploaded),
         INTERNAL_API_KEY="test-publisher",
     )

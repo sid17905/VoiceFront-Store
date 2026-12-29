@@ -193,11 +193,16 @@ def wait_for_invalidation(invalidation_id: str, timeout_sec: int | None = None) 
         timeout_sec = _INVALIDATION_TIMEOUT_SEC
     client = _cloudfront_client()
     deadline = time.monotonic() + timeout_sec
-    while time.monotonic() < deadline:
-        resp = client.get_invalidation(DistributionId=CLOUDFRONT_DIST_ID, Id=invalidation_id)
-        if resp["Invalidation"]["Status"] == "Completed":
-            return True
-        time.sleep(_INVALIDATION_POLL_INTERVAL_SEC)
+    try:
+        while time.monotonic() < deadline:
+            resp = client.get_invalidation(DistributionId=CLOUDFRONT_DIST_ID, Id=invalidation_id)
+            if resp["Invalidation"]["Status"] == "Completed":
+                return True
+            time.sleep(_INVALIDATION_POLL_INTERVAL_SEC)
+    except ClientError as exc:
+        raise PublishError(
+            "PUBLISH_S3_FAILED", "CloudFront invalidation polling failed.", status_code=502,
+        ) from exc
     return False
 
 
@@ -212,6 +217,14 @@ def publish_storefront(html_content: str, version_id: str, slug: str, domain: st
     """
     if not S3_BUCKET or not CLOUDFRONT_DIST_ID:
         raise PublishError("PUBLISH_NOT_CONFIGURED", "S3 and CloudFront configuration is required.", status_code=503)
+    if domain:
+        import re
+
+        domain = domain.lower()
+        if not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+", domain):
+            raise PublishError(
+                "PUBLISH_NOT_CONFIGURED", "A valid CloudFront hostname is required.", status_code=503,
+            )
     key = upload_bundle(html_content, version_id)
     invalidation_id = invalidate_cloudfront([f"/{key}"])
 
@@ -220,6 +233,7 @@ def publish_storefront(html_content: str, version_id: str, slug: str, domain: st
             "PUBLISH_S3_FAILED",
             f"CloudFront invalidation {invalidation_id} did not complete within "
             f"{_INVALIDATION_TIMEOUT_SEC}s -- not returning a live URL until it does.",
+            status_code=502,
         )
 
     if domain:
