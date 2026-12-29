@@ -31,7 +31,7 @@
 | `SID-06` | 2026-12-30 | Siddhesh | M08 Data/Security | Persistence decision and unused-helper closure | 5h | NOT STARTED | — |
 | `AAY-06` | 2026-12-30 | Aayush | M03 NLP | Fallback multilingual extraction and fixture evaluation | 6h | NOT STARTED | — |
 | `DHI-06` | 2026-12-30 | Dhiren | M07 Flutter | Draft editing, localization and invalid-field UX | 6h | NOT STARTED | — |
-| `SAR-06` | 2026-12-30 | Sarvesh | M05/M06 | Repair-learning scope decision and S3/CloudFront safety verification | 6h | NOT STARTED | — |
+| `SAR-06` | 2026-12-30 | Sarvesh | M05/M06 | Repair-learning scope decision and S3/CloudFront safety verification | 6h | COMPLETED | SQLite verified-patch reuse is the implemented learning mechanism; FAISS/CodeBERT remains deferred per D-09 and I-A7. Publish now validates the CloudFront hostname before upload, wraps invalidation polling errors, returns `502` on poll timeout, and has explicit prefix/version/order/poll tests. Publish `35 passed`, QA `39 passed`, validator/security tests `28 passed`; evidence in `TRACKING/SAR-06_S3_CLOUDFRONT_SAFETY_EVIDENCE.md`. |
 | `SID-07` | 2026-12-31 | Siddhesh | M09 Integration | Failure propagation and CI integration gate | 7h | NOT STARTED | — |
 | `AAY-07` | 2026-12-31 | Aayush | M02/M03 Evaluation | Audio/text benchmark harness and honest measurement | 7h | NOT STARTED | — |
 | `DHI-07` | 2026-12-31 | Dhiren | M07 Flutter | QA report, repair, preview and local-workspace lifecycle | 6h | NOT STARTED | — |

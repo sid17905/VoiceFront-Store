@@ -83,6 +83,13 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-28 | Siddhesh | Finding / Decision | `D-08`, `SID-05` | D-08 wording says `X-Internal-Token` | Current contract/implementation use `X-API-Key`; reconciliation needed | `docs/DECISIONS.md` D-08 conflicts with D-03 and the fixed API contract. No header or contract was changed silently; human/owner confirmation is needed to update D-08 wording. |
 | 2026-12-28 | Siddhesh | Blocker | `B-015`, `SID-05`, `SID-08`, `SID-10` | Not recorded | OPEN residual risk | `RateLimiter` state is per-process/in-memory (effective limits multiply by replicas) and `_client_ip()` trusts the first `X-Forwarded-For` value. Recorded in `BLOCKER_LOG.md`; no SID-05 acceptance blocker. |
 
+## Implementation Evidence — 2026-12-29
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-29 | Sarvesh | Scope / Decision | `SAR-06`, `D-09`, `D-07`, `I-A7` | Learning scope ambiguous | SQLite verified-patch reuse confirmed; FAISS/CodeBERT deferred unless scope changes | The implemented learning mechanism is `history.py` + `learn_engine.py` SQLite reuse of confirmed fixes; no FAISS/CodeBERT dependency or index claims are made. |
+| 2026-12-29 | Sarvesh | Status / Evidence | `SAR-06` / 2026-12-30 / Sarvesh | `NOT STARTED` | `COMPLETED` | Added S3/CloudFront safety verification: CloudFront hostname validation occurs before upload, polling client errors are wrapped as `PUBLISH_S3_FAILED`/`502`, timeout no longer reports a live URL, and tests cover upload → invalidate → poll ordering, prefix isolation, and traversal rejection. Measured: publish `35 passed`, QA `39 passed`, validator/security `28 passed`; evidence in `TRACKING/SAR-06_S3_CLOUDFRONT_SAFETY_EVIDENCE.md`. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |

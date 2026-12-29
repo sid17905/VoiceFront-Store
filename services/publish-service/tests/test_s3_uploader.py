@@ -107,8 +107,71 @@ def test_publish_storefront_fails_closed_if_invalidation_never_completes(monkeyp
 
     with patch("core.s3_uploader._s3_client", return_value=fake_s3), \
          patch("core.s3_uploader._cloudfront_client", return_value=fake_cf):
-        with pytest.raises(Exception):
+        with pytest.raises(s3_uploader.PublishError) as error:
             publish_storefront("<html></html>", "v2", "slug", "voicestorefront.app")
+    assert error.value.error_code == "PUBLISH_S3_FAILED"
+    assert error.value.status_code == 502
+
+
+def test_publish_storefront_orders_upload_invalidation_and_poll(monkeypatch):
+    monkeypatch.setattr(s3_uploader, "CLOUDFRONT_DIST_ID", "DIST123")
+    calls = []
+    fake_s3 = MagicMock()
+    fake_cf = MagicMock()
+
+    def put_object(**kwargs):
+        calls.append(("upload", kwargs["Key"]))
+        fake_cf.create_invalidation.side_effect = lambda **cf_kwargs: calls.append(
+            ("invalidate", cf_kwargs["InvalidationBatch"]["Paths"]["Items"])
+        ) or {"Invalidation": {"Id": "INV1"}}
+
+    def get_invalidation(**kwargs):
+        calls.append(("poll", kwargs["Id"]))
+        return {"Invalidation": {"Status": "Completed"}}
+
+    fake_s3.put_object.side_effect = put_object
+    fake_cf.get_invalidation.side_effect = get_invalidation
+    with patch("core.s3_uploader._s3_client", return_value=fake_s3), \
+         patch("core.s3_uploader._cloudfront_client", return_value=fake_cf):
+        result = publish_storefront("<html></html>", "ordered-version", "slug", "storefront.example.test")
+
+    assert calls == [
+        ("upload", "storefronts/ordered-version/index.html"),
+        ("invalidate", ["/storefronts/ordered-version/index.html"]),
+        ("poll", "INV1"),
+    ]
+    assert result.live_url == "https://storefront.example.test/storefronts/ordered-version/index.html"
+
+
+def test_publish_storefront_rejects_invalid_live_host(monkeypatch):
+    monkeypatch.setattr(s3_uploader, "CLOUDFRONT_DIST_ID", "DIST123")
+    fake_s3 = MagicMock()
+    fake_cf = MagicMock()
+    fake_cf.create_invalidation.return_value = {"Invalidation": {"Id": "INV1"}}
+    fake_cf.get_invalidation.return_value = {"Invalidation": {"Status": "Completed"}}
+
+    with patch("core.s3_uploader._s3_client", return_value=fake_s3), \
+         patch("core.s3_uploader._cloudfront_client", return_value=fake_cf):
+        with pytest.raises(s3_uploader.PublishError) as error:
+            publish_storefront("<html></html>", "v1", "slug", "evil.example\n")
+
+    assert error.value.error_code == "PUBLISH_NOT_CONFIGURED"
+    assert error.value.status_code == 503
+    fake_s3.put_object.assert_not_called()
+
+
+def test_wait_for_invalidation_wraps_cloudfront_client_error(monkeypatch):
+    from botocore.exceptions import ClientError
+
+    fake_cf = MagicMock()
+    fake_cf.get_invalidation.side_effect = ClientError(
+        {"Error": {"Code": "AccessDenied", "Message": "nope"}}, "GetInvalidation"
+    )
+    monkeypatch.setattr(s3_uploader, "_cloudfront_client", lambda: fake_cf)
+    with pytest.raises(s3_uploader.PublishError) as error:
+        s3_uploader.wait_for_invalidation("INV1", timeout_sec=5)
+    assert error.value.error_code == "PUBLISH_S3_FAILED"
+    assert error.value.status_code == 502
 
 
 @pytest.mark.parametrize("report", [
