@@ -74,6 +74,15 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 |---|---|---|---|---|---|---|
 | 2026-12-28 | Sarvesh | Status / Evidence | `SAR-05` / 2026-12-29 / Sarvesh | `NOT STARTED` | `COMPLETED` | SQLite history/learning now tolerate corrupt, unwritable and locked databases without crashing QA; stale or unsupported learned rows are filtered by requested rule and deterministic fixer; SORT tie behavior is verified; publish requires domain, S3 bucket, CloudFront distribution and valid region before upload. Measured: QA `39 passed`, publish `26 passed`, browser versioned publish/repair E2E `1 passed`, schema drift PASS. Evidence in `TRACKING/SAR-05_SQLITE_PUBLISH_CONFIG_EVIDENCE.md`. |
 
+## Security Evidence — 2026-12-28
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-28 | Siddhesh | Status / Evidence | `SID-05` / 2026-12-29 / Siddhesh | `NOT STARTED` | `COMPLETED` | Added `TRACKING/SID-05_SECURITY_EVIDENCE.md`; hardened chunked body handling and scrape fail-closed fallback; documented Compose/env key wiring. Publish and scrape reject missing/invalid keys with `401 UNAUTHORIZED`, accept valid keys, and fail closed under `ENV=production` with `503 AUTH_NOT_CONFIGURED`. Exact `python -m pytest tests/security -q`: `73 passed`; focused unauthorized tests: `2 passed`; route-auth module: `11 passed`; contract: `63 passed`; root: `191 passed, 4 skipped`; service suites: ASR 26, NLP 7, layout 2, QA 33, publish 18 passed; invariant checks and Compose config passed. |
+| 2026-12-28 | Siddhesh | Scope / Decision | `D-03`, `SID-05` | API-key scope with rate limits | Confirmed API-key-only scope | End-user account authentication, roles, JWT/session handling and multi-tenancy remain deferred; architecture documentation now states this explicitly and makes no user-auth claim. |
+| 2026-12-28 | Siddhesh | Finding / Decision | `D-08`, `SID-05` | D-08 wording says `X-Internal-Token` | Current contract/implementation use `X-API-Key`; reconciliation needed | `docs/DECISIONS.md` D-08 conflicts with D-03 and the fixed API contract. No header or contract was changed silently; human/owner confirmation is needed to update D-08 wording. |
+| 2026-12-28 | Siddhesh | Blocker | `B-015`, `SID-05`, `SID-08`, `SID-10` | Not recorded | OPEN residual risk | `RateLimiter` state is per-process/in-memory (effective limits multiply by replicas) and `_client_ip()` trusts the first `X-Forwarded-For` value. Recorded in `BLOCKER_LOG.md`; no SID-05 acceptance blocker. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
