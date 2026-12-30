@@ -17,16 +17,16 @@ All conditional structure is resolved before the template sees the context
 
 from __future__ import annotations
 
+import json
 import logging
 import os
-import json
+import re
 from pathlib import Path
 from typing import Any
 
+from core.palette_engine import Palette, readable_palette, vary_palette
 from jinja2 import Environment, FileSystemLoader
 from markupsafe import Markup, escape
-
-from core.palette_engine import Palette, readable_palette, vary_palette
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +42,183 @@ _env = Environment(
     trim_blocks=True,
     lstrip_blocks=True,
 )
+
+
+_SUPPORTED_LOCALES = {"en", "hi", "mr"}
+
+# Approved component-library files are read-only at runtime and contain static
+# English labels. These translations are applied to the template source before
+# rendering, so merchant data supplied through Jinja variables is never
+# rewritten and still passes through autoescaping.
+_COMPONENT_LOCALE_STRINGS: dict[str, dict[str, str]] = {
+    "hi": {
+        "Discover top quality items and personalized service.": "बेहतरीन गुणवत्ता वाली वस्तुएँ और व्यक्तिगत सेवा खोजें।",
+        "Welcome to {{ shop_name }}": "स्वागत है {{ shop_name }}",
+        "Get in Touch": "संपर्क करें",
+        "Direct Order": "सीधा ऑर्डर",
+        "Instant confirmation on WhatsApp with zero platform commissions.": "WhatsApp पर तुरंत पुष्टि, शून्य प्लेटफ़ॉर्म कमीशन।",
+        "Need Price Quote or Bulk Order?": "कीमत का कोटेशन या थोक ऑर्डर चाहिए?",
+        "Chat directly with the store owner for live availability and offers.": "लाइव उपलब्धता और ऑफ़र के लिए सीधे स्टोर मालिक से बात करें।",
+        "Boutique Inquiries &amp; Custom Fitting": "बुटीक पूछताछ और कस्टम फिटिंग",
+        "Message directly for fabric choices, measurements, and wholesale queries.": "कपड़े के विकल्प, माप और थोक पूछताछ के लिए सीधे संदेश भेजें।",
+        "Emergency &amp; Home Delivery Support": "आपातकालीन और होम डिलीवरी सहायता",
+        "Need urgent medicines delivered to your doorstep? Share your list on WhatsApp.": "क्या आपको दवाइयाँ घर तक तुरंत चाहिए? अपनी सूची WhatsApp पर भेजें।",
+        "Send your requirement and preferred time slot directly on WhatsApp.": "अपनी आवश्यकता और पसंदीदा समय WhatsApp पर सीधे भेजें।",
+        "WhatsApp Tech Support": "WhatsApp तकनीकी सहायता",
+        "Call Direct": "सीधे कॉल करें",
+        "Call Store": "स्टोर पर कॉल करें",
+        "Starting from": "शुरुआती कीमत",
+        "IN STOCK": "स्टॉक में",
+        "Your trusted pharmacy": "आपकी भरोसेमंद फार्मेसी",
+        "Curated Indian Boutique": "चयनित भारतीय बुटीक",
+        "Fast home delivery in 2 hours": "2 घंटे में तेज़ होम डिलीवरी",
+        "In-store Pickup & Delivery": "स्टोर से पिकअप और डिलीवरी",
+        "Fresh Daily &bull; Authentic Taste": "हर दिन ताज़ा • असली स्वाद",
+        "VERIFIED DEALER": "सत्यापित डीलर",
+        "Verified Local Service Professional": "सत्यापित स्थानीय सेवा पेशेवर",
+        "⚡ Genuine Products &bull; Instant Warranty": "⚡ असली उत्पाद • तुरंत वारंटी",
+        "⚡ Same-Day Service": "⚡ उसी दिन सेवा",
+        "⭐ 4.9 Rated": "⭐ 4.9 रेटिंग",
+        "🏥 LICENSED CHEMIST &bull; GENUINE MEDICINES": "🏥 लाइसेंस प्राप्त केमिस्ट • असली दवाइयाँ",
+        "📄 Send Prescription on WhatsApp": "📄 WhatsApp पर पर्चा भेजें",
+        "📍 Location": "📍 स्थान",
+        "🛡️ Transparent Rates": "🛡️ पारदर्शी दरें",
+        "Order Now": "अभी ऑर्डर करें",
+        "Daily Specials": "विशेष मेन्यू",
+        "Book an Appointment with {{ shop_name }}": "अपॉइंटमेंट बुक करें: {{ shop_name }}",
+        "Order Direct From {{ shop_name }}": "सीधे ऑर्डर करें: {{ shop_name }}",
+        "Book service": "सेवा बुक करें",
+        "Boutique contact": "बुटीक संपर्क",
+        "Brand intro": "ब्रांड परिचय",
+        "Contact and Hours": "संपर्क और समय",
+        "Contact information": "संपर्क जानकारी",
+        "Customer support": "ग्राहक सहायता",
+        "Pharmacy delivery": "फार्मेसी डिलीवरी",
+        "Pharmacy service": "फार्मेसी सेवा",
+        "Service banner": "सेवा बैनर",
+        "Tech banner": "टेक बैनर",
+        "Welcome section": "स्वागत अनुभाग",
+        "Store contact": "स्टोर संपर्क",
+    },
+    "mr": {
+        "Discover top quality items and personalized service.": "उत्तम दर्जाच्या वस्तू आणि वैयक्तिक सेवा शोधा.",
+        "Welcome to {{ shop_name }}": "स्वागत आहे {{ shop_name }}",
+        "Get in Touch": "संपर्क साधा",
+        "Direct Order": "थेट ऑर्डर",
+        "Instant confirmation on WhatsApp with zero platform commissions.": "WhatsApp वर तात्काळ पुष्टी, शून्य प्लॅटफॉर्म कमिशन.",
+        "Need Price Quote or Bulk Order?": "किंमत कोटेशन किंवा घाऊक ऑर्डर हवी आहे?",
+        "Chat directly with the store owner for live availability and offers.": "थेट उपलब्धता आणि ऑफरसाठी स्टोअर मालकाशी थेट बोला.",
+        "Boutique Inquiries &amp; Custom Fitting": "बुटीक चौकशी आणि कस्टम फिटिंग",
+        "Message directly for fabric choices, measurements, and wholesale queries.": "कापडाचे पर्याय, माप आणि घाऊक चौकशीसाठी थेट संदेश पाठवा.",
+        "Emergency &amp; Home Delivery Support": "आपत्कालीन आणि होम डिलिव्हरी सहाय्य",
+        "Need urgent medicines delivered to your doorstep? Share your list on WhatsApp.": "तुम्हाला औषधे तातडीने घरपोच हवी आहेत? तुमची यादी WhatsApp वर पाठवा.",
+        "Send your requirement and preferred time slot directly on WhatsApp.": "तुमची आवश्यकता आणि पसंतीची वेळ थेट WhatsApp वर पाठवा.",
+        "WhatsApp Tech Support": "WhatsApp तांत्रिक सहाय्य",
+        "Call Direct": "थेट कॉल करा",
+        "Call Store": "स्टोअरला कॉल करा",
+        "Starting from": "सुरुवातीची किंमत",
+        "IN STOCK": "स्टॉकमध्ये",
+        "Your trusted pharmacy": "तुमची विश्वासू फार्मसी",
+        "Curated Indian Boutique": "निवडक भारतीय बुटीक",
+        "Fast home delivery in 2 hours": "2 तासांत जलद होम डिलिव्हरी",
+        "In-store Pickup & Delivery": "स्टोअरमधून पिकअप आणि डिलिव्हरी",
+        "Fresh Daily &bull; Authentic Taste": "दररोज ताजे • खरे चव",
+        "VERIFIED DEALER": "प्रमाणित डीलर",
+        "Verified Local Service Professional": "प्रमाणित स्थानिक सेवा व्यावसायिक",
+        "⚡ Genuine Products &bull; Instant Warranty": "⚡ खरे उत्पादन • तात्काळ वॉरंटी",
+        "⚡ Same-Day Service": "⚡ त्याच दिवशी सेवा",
+        "⭐ 4.9 Rated": "⭐ 4.9 रेटिंग",
+        "🏥 LICENSED CHEMIST &bull; GENUINE MEDICINES": "🏥 परवानाधारक केमिस्ट • खरी औषधे",
+        "📄 Send Prescription on WhatsApp": "📄 WhatsApp वर प्रिस्क्रिप्शन पाठवा",
+        "📍 Location": "📍 स्थान",
+        "🛡️ Transparent Rates": "🛡️ पारदर्शक दर",
+        "Order Now": "आता ऑर्डर करा",
+        "Daily Specials": "विशेष मेनू",
+        "Book an Appointment with {{ shop_name }}": "अपॉइंटमेंट बुक करा: {{ shop_name }}",
+        "Order Direct From {{ shop_name }}": "थेट ऑर्डर करा: {{ shop_name }}",
+        "Book service": "सेवा बुक करा",
+        "Boutique contact": "बुटीक संपर्क",
+        "Brand intro": "ब्रँड परिचय",
+        "Contact and Hours": "संपर्क आणि वेळ",
+        "Contact information": "संपर्क माहिती",
+        "Customer support": "ग्राहक सहाय्य",
+        "Pharmacy delivery": "फार्मसी डिलिव्हरी",
+        "Pharmacy service": "फार्मसी सेवा",
+        "Service banner": "सेवा बॅनर",
+        "Tech banner": "टेक बॅनर",
+        "Welcome section": "स्वागत विभाग",
+        "Store contact": "स्टोअर संपर्क",
+    },
+}
+
+
+def _normalize_locale(locale: str) -> str:
+    return locale if locale in _SUPPORTED_LOCALES else "en"
+
+
+def _localize_component_template(
+    source: str,
+    labels: dict[str, str],
+    category: str,
+    locale: str,
+) -> str:
+    """Localize known static labels in an approved component template."""
+    if locale == "en":
+        return source
+
+    category_label = labels.get(category, labels["services"])
+    replacements = dict(_COMPONENT_LOCALE_STRINGS[locale])
+    common = {
+        "Main navigation": labels["navigation"],
+        "Main Navigation": labels["navigation"],
+        "Hours": labels["hours"],
+        "Timings": labels["hours"],
+        "Opening Hours": labels["hours"],
+        "Contact": labels["contact"],
+        "Phone:": f"{labels['phone']}:",
+        "Products": category_label,
+        "Collection": category_label,
+        "Menu": category_label,
+        "Medicines": category_label,
+        "Services": category_label,
+        "Our Offerings": category_label,
+        "Our Products": category_label,
+        "Our Collection": category_label,
+        "Our Menu": category_label,
+        "Specialty Menu": category_label,
+        "Available OTC Medicines &amp; Essentials": category_label,
+        "Services &amp; Standard Pricing": category_label,
+        "Product Catalog": category_label,
+        "Menu items": category_label,
+        "Service list": category_label,
+        "Order via WhatsApp": labels["whatsapp"],
+        "Chat on WhatsApp": labels["whatsapp"],
+        "WhatsApp Us": labels["whatsapp"],
+        "WhatsApp Order": labels["whatsapp"],
+        "WhatsApp Booking": labels["whatsapp"],
+        "About us": labels["about"],
+    }
+    for english, translated in common.items():
+        replacements.setdefault(english, translated)
+
+    ordered = sorted(replacements, key=len, reverse=True)
+
+    def localize_text(value: str) -> str:
+        for english in ordered:
+            if english in value:
+                value = value.replace(english, replacements[english])
+        return value
+
+    source = re.sub(
+        r'aria-label="([^"]*)"',
+        lambda match: f'aria-label="{localize_text(match.group(1))}"',
+        source,
+    )
+    return re.sub(
+        r">([^<>]+)<",
+        lambda match: f">{localize_text(match.group(1))}<",
+        source,
+    )
 
 
 def _resolve_image_url(product_name: str, category: str) -> str:
@@ -137,8 +314,8 @@ def _location_display(location: dict[str, Any] | None) -> str:
 
 def _placeholder_svg(label: str, color: str = "#64748b") -> str:
     """Deterministic inline placeholder — no missing asset paths, no network."""
-    from urllib.parse import quote
     from html import escape as _escape
+    from urllib.parse import quote
 
     text = _escape((label or "Item")[:14])
     svg = (
@@ -153,6 +330,7 @@ def _placeholder_svg(label: str, color: str = "#64748b") -> str:
 def _build_context(spec: dict[str, Any], palette: Palette, locale: str = "en") -> dict[str, Any]:
     from core.labels import labels_for
 
+    locale = _normalize_locale(locale)
     labels = labels_for(locale)
     category = spec.get("category", "services")
 
@@ -302,17 +480,21 @@ def render_components(
     spec: dict[str, Any],
     palette: Palette,
     components: dict[str, dict[str, Any] | None],
+    *,
+    locale: str = "en",
 ) -> str:
     """Assemble an approved component variant per section type.
 
     Falls back to the monolithic category template when any section is
     missing. Invariant: passing `components` must change the output.
     """
-    if not components or any(v is None for v in components.values()):
-        return render(spec.get("category", "services"), spec, palette)
+    locale = _normalize_locale(locale)
+    section_order = ("nav", "hero", "product_grid", "contact")
+    if not components or any(components.get(section) is None for section in section_order):
+        return render(spec.get("category", "services"), spec, palette, locale=locale)
 
     palette = readable_palette(vary_palette(palette, str(spec.get('shop_name', ''))))
-    ctx = _build_context(spec, palette)
+    ctx = _build_context(spec, palette, locale)
     ctx["colors"] = {
         "primary": palette.primary,
         "secondary": palette.secondary,
@@ -326,14 +508,20 @@ def render_components(
 
     sandbox = SandboxedEnvironment(loader=BaseLoader(), autoescape=True)
     sections: list[str] = []
-    for section in ("nav", "hero", "product_grid", "contact"):
+    for section in section_order:
         variant = components[section]
-        body = sandbox.from_string(variant.get("html", "")).render(**ctx)
+        html_source = _localize_component_template(
+            variant.get("html", ""),
+            ctx["labels"],
+            ctx["category"],
+            locale,
+        )
+        body = sandbox.from_string(html_source).render(**ctx)
         css = sandbox.from_string(variant.get("css", "")).render(**ctx)
         sections.append(f"<style>{css}</style>{body}" if css else body)
 
     page = (
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        f"<!DOCTYPE html><html lang=\"{ctx['locale']}\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
         f"<title>{escape(ctx['shop_name'])}</title>{ctx['json_ld']}</head><body><main>"
         + "".join(sections)

@@ -1,9 +1,11 @@
 import sys
+
 sys.path.insert(0, '.')
 
+from core.labels import labels_for
 from core.palette_engine import get_palette
-from core.template_classifier import select_template
 from core.renderer import render
+from core.template_classifier import select_template
 
 spec = {
     "shop_name": "Sharma General Store",
@@ -47,3 +49,31 @@ if all_passed:
 else:
     print("Some checks FAILED")
     sys.exit(1)
+
+
+def test_monolithic_render_uses_requested_locale():
+    palette = get_palette(spec["category"])
+    for locale in ("en", "hi", "mr"):
+        html = render(template_id, spec, palette, locale=locale)
+        assert f'<html lang="{locale}">' in html
+        assert labels_for(locale)["contact"] in html
+        assert labels_for(locale)["hours"] in html
+
+
+def test_generate_layout_passes_locale_to_component_renderer(monkeypatch, tmp_path):
+    from fastapi import Response
+    from routers.generate import StorefrontSpecInput, generate_layout
+
+    monkeypatch.setenv("LAYOUT_APPROVED_COMPONENTS", "1")
+    monkeypatch.setenv("LAYOUT_BUNDLE_DIR", str(tmp_path))
+
+    response = Response()
+    bundle = generate_layout(
+        StorefrontSpecInput(**spec),
+        response,
+        accept_language="mr-IN,mr;q=0.9",
+    )
+
+    assert response.headers["Content-Language"] == "mr"
+    assert '<html lang="mr">' in bundle.html
+    assert labels_for("mr")["contact"] in bundle.html

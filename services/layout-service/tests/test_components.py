@@ -1,10 +1,11 @@
 import sys
+
 sys.path.insert(0, ".")
 
-from core.palette_engine import get_palette
-from core.template_classifier import select_template
-from core.renderer import render
 from core.component_picker import has_components, pick_components
+from core.labels import labels_for
+from core.palette_engine import get_palette
+from core.renderer import render, render_components
 
 base_spec = {
     "shop_name": "Test Shop",
@@ -49,3 +50,56 @@ print(f"  has ElectronicsStore: {'ElectronicsStore' in html}")
 
 print()
 print("All tests passed!" if True else "FAILED")
+
+
+def test_localized_component_pages_declare_locale_and_labels():
+    for category in ("food", "apparel", "electronics", "pharmacy", "services"):
+        spec = {**base_spec, "category": category}
+        palette = get_palette(category)
+        components = pick_components(spec)
+
+        for locale in ("en", "hi", "mr"):
+            labels = labels_for(locale)
+            html = render_components(spec, palette, components, locale=locale)
+
+            assert f'<html lang="{locale}">' in html
+            if locale == "en":
+                assert ">Hours<" in html
+                assert ">Contact<" in html
+                assert "Chat on WhatsApp" in html
+            else:
+                assert labels["hours"] in html
+                assert labels["contact"] in html
+                assert labels["whatsapp"] in html
+                assert ">Hours<" not in html
+                assert ">Contact<" not in html
+
+
+def test_component_fallback_preserves_requested_locale():
+    spec = {**base_spec, "category": "food"}
+    palette = get_palette("food")
+    components = pick_components(spec)
+    components["contact"] = None
+
+    html = render_components(spec, palette, components, locale="mr")
+    assert '<html lang="mr">' in html
+    assert labels_for("mr")["contact"] in html
+
+    components = pick_components(spec)
+    components.pop("contact")
+    html = render_components(spec, palette, components, locale="hi")
+    assert '<html lang="hi">' in html
+    assert labels_for("hi")["contact"] in html
+
+
+def test_component_rendering_escapes_shop_name():
+    spec = {**base_spec, "category": "food", "shop_name": "<script>alert(1)</script>"}
+    html = render_components(
+        spec,
+        get_palette("food"),
+        pick_components(spec),
+        locale="hi",
+    )
+
+    assert "<h1>&lt;script&gt;alert(1)&lt;/script&gt;</h1>" in html
+    assert html.count("</script>") == 1

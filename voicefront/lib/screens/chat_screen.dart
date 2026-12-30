@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -46,6 +47,9 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _ready = false;
 
   VoiceFrontCopy get copy => VoiceFrontCopy(widget.locale);
+
+  bool get _recordingSupported =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   String _newRequestId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}-${Random.secure().nextInt(1 << 30).toRadixString(16)}';
@@ -141,6 +145,10 @@ class _ChatScreenState extends State<ChatScreen> {
       await _finishRecording();
       return;
     }
+    if (!_recordingSupported) {
+      setState(() => _notice = 'recordingUnsupported');
+      return;
+    }
     setState(() {
       _busy = 'record';
       _notice = null;
@@ -153,11 +161,45 @@ class _ChatScreenState extends State<ChatScreen> {
       }
       setState(() => _recording = true);
       _recordingTimer = Timer(const Duration(seconds: 30), _finishRecording);
-    } catch (_) {
-      if (mounted) setState(() => _notice = 'microphone');
+    } catch (error) {
+      if (mounted) setState(() => _notice = _recordingNotice(error));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
+  }
+
+  String _recordingNotice(Object error) {
+    if (error is MissingPluginException) return 'recordingUnsupported';
+    if (error is PlatformException) {
+      switch (error.code) {
+        case 'permission':
+        case 'permission_denied':
+          return 'microphonePermission';
+        case 'busy':
+          return 'recordingBusy';
+        case 'empty':
+          return 'recordingEmpty';
+        case 'audio':
+        case 'no_recording':
+          return 'recordingUnavailable';
+      }
+    }
+    return 'microphone';
+  }
+
+  String _transcriptionNotice(Object error) {
+    if (error is PlatformException || error is MissingPluginException) {
+      return _recordingNotice(error);
+    }
+    if (error is BackendException) {
+      if (error.statusCode == 503 ||
+          error.errorCode == 'ASR_SIMULATOR_MODE' ||
+          error.errorCode == 'ASR_INVALID_RESPONSE') {
+        return 'asrUnavailable';
+      }
+      if (error.statusCode == 422) return 'noSpeech';
+    }
+    return 'asrError';
   }
 
   Future<void> _finishRecording() async {
@@ -169,7 +211,12 @@ class _ChatScreenState extends State<ChatScreen> {
     });
     try {
       final bytes = await _recorder.invokeMethod<Uint8List>('stop');
-      if (bytes == null) throw StateError('Empty recording');
+      if (bytes == null || bytes.length <= 44) {
+        throw PlatformException(
+          code: 'empty',
+          message: 'The recording was empty.',
+        );
+      }
       final transcript = await VoiceFrontBackendService.transcribe(
         bytes,
         widget.locale,
@@ -178,8 +225,8 @@ class _ChatScreenState extends State<ChatScreen> {
       if (!mounted) return;
       _input.text = transcript;
       setState(() => _notice = 'transcript');
-    } catch (_) {
-      if (mounted) setState(() => _notice = 'asrError');
+    } catch (error) {
+      if (mounted) setState(() => _notice = _transcriptionNotice(error));
     } finally {
       if (mounted) setState(() => _busy = null);
     }

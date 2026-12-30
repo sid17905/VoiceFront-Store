@@ -21,6 +21,26 @@ TypeMatcher<BackendException> backendError(int status, String code) =>
     .having((error) => error.statusCode, 'statusCode', status)
     .having((error) => error.errorCode, 'errorCode', code);
 
+Uint8List wavFixture() {
+  final bytes = Uint8List(46);
+  bytes.setRange(0, 4, ascii.encode('RIFF'));
+  final data = ByteData.sublistView(bytes);
+  data.setUint32(4, 38, Endian.little);
+  bytes.setRange(8, 12, ascii.encode('WAVE'));
+  bytes.setRange(12, 16, ascii.encode('fmt '));
+  data.setUint32(16, 16, Endian.little);
+  data.setUint16(20, 1, Endian.little);
+  data.setUint16(22, 1, Endian.little);
+  data.setUint32(24, 16000, Endian.little);
+  data.setUint32(28, 32000, Endian.little);
+  data.setUint16(32, 2, Endian.little);
+  data.setUint16(34, 16, Endian.little);
+  bytes.setRange(36, 40, ascii.encode('data'));
+  data.setUint32(40, 2, Endian.little);
+  data.setInt16(44, 0, Endian.little);
+  return bytes;
+}
+
 void main() {
   test('extract request matches the NLP contract and normalizes locale', () async {
     late http.Request captured;
@@ -274,5 +294,37 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('transcribe uploads the WAV recording with the ASR contract', () async {
+    late http.Request captured;
+    final wav = wavFixture();
+    final transcript = await http.runWithClient(
+      () => VoiceFrontBackendService.transcribe(wav, 'en', 'req-wav'),
+      () => MockClient((request) async {
+        captured = request;
+        return jsonResponse({
+          'transcript': 'Tea shop',
+          'language': 'en',
+          'confidence': 0.9,
+          'segments': [],
+          'mode': 'live',
+        });
+      }),
+    );
+
+    expect(transcript, 'Tea shop');
+    expect(captured.method, 'POST');
+    expect(captured.url.path, '/v1/asr/transcribe');
+    expect(captured.headers['x-request-id'], 'req-wav');
+    expect(
+      captured.headers['content-type'],
+      startsWith('multipart/form-data; boundary='),
+    );
+    final multipart = latin1.decode(captured.bodyBytes);
+    expect(multipart, contains('name="language"\r\n\r\nen'));
+    expect(multipart, contains('name="audio_file"; filename="recording.wav"'));
+    expect(multipart, contains('content-type: audio/wav'));
+    expect(captured.bodyBytes, containsAllInOrder(wav));
   });
 }

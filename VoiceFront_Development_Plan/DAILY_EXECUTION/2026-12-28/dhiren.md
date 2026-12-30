@@ -4,7 +4,7 @@
 **Phase:** Phase 1 - Contracts and Core Stabilization  
 **Track:** Layout Rendering and Flutter Client Engineer  
 **Task:** `DHI-04` — Component-mode decision and full layout matrix  
-**Priority / effort / status:** P0 / 6h / NOT STARTED
+**Priority / effort / status:** P0 / 6h / COMPLETED
 
 > Daily note: Saturday integration and verification day.
 
@@ -25,7 +25,7 @@ Validate all categories and locales in both supported rendering paths and record
 | Module | M04 Layout |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -171,13 +171,13 @@ Report format: criterion-by-criterion PASS/FAIL/BLOCKED; commands and results; n
 
 Submit this report at end of day:
 
-- Completed tasks with task IDs and evidence:
-- Incomplete tasks with reason and remaining work:
-- Modified/added files:
-- Tests executed and exact results:
-- Commit or change reference, if available:
-- Actual failures encountered:
-- New findings or decisions needed:
-- Blockers and affected tasks/owners:
-- Carry-forward task IDs and proposed revised date:
-- Next-day requirements and handoff notes:
+- Completed tasks with task IDs and evidence: `DHI-04` completed. Both monolithic and component-mode rendering passed the full 5-category x 3-locale matrix (`30` page renders). All `84` component-library files are `APPROVED` and every category has approved variants for all four sections. The all-variant hi/mr audit found and fixed the remaining English component label `In-store Pickup & Delivery`; only merchant-supplied test content remains ASCII. Evidence: `VoiceFront_Development_Plan/TRACKING/DHI-04_LAYOUT_MATRIX.md` and `services/layout-service/tests/test_layout_matrix.py`.
+- Incomplete tasks with reason and remaining work: None for `DHI-04`.
+- Modified/added files: `services/layout-service/core/renderer.py`, `services/layout-service/tests/test_layout_matrix.py`, `VoiceFront_Development_Plan/TRACKING/DHI-04_LAYOUT_MATRIX.md`, `VoiceFront_Development_Plan/TRACKING/PROGRESS_TRACKER.md`, `VoiceFront_Development_Plan/TRACKING/CHANGE_LOG.md`, and this daily sheet. `infra/docker/docker-compose.dev.yml` remains unchanged because its default is already `0`.
+- Tests executed and exact results: `uv run --python 3.12 --with "pytest==8.3.3" --with "fastapi==0.115.0" --with "pydantic==2.9.2" --with "jinja2==3.1.4" python -m pytest tests -q` from `services/layout-service` -> `9 passed`; `python -m pytest tests/test_layout_matrix.py -q` -> `2 passed`; `python -m pytest tests/layout -q` from repository root -> `49 passed`; Ruff on changed DHI-04 Python files -> `All checks passed!`; compile check passed.
+- Commit or change reference, if available: DHI-04 changes are in the working tree, not committed.
+- Actual failures encountered: One approved hero variant retained the English label `In-store Pickup & Delivery` in hi/mr; fixed in the in-memory localization map and re-audited. Component mode also lacks monolithic meta description and has nav anchor parity gaps (`#hours` and services `#products`/`#services`).
+- New findings or decisions needed: Keep `LAYOUT_APPROVED_COMPONENTS=0` as the Compose default. Component mode remains available explicitly for QA/matrix testing until metadata and anchor parity are closed.
+- Blockers and affected tasks/owners: None blocking `DHI-04`; component-mode enablement is deferred by decision.
+- Carry-forward task IDs and proposed revised date: None for `DHI-04`; `DHI-05` remains next on the Dhiren plan.
+- Next-day requirements and handoff notes: Compose default remains monolithic. Sarvesh can exercise component mode with `LAYOUT_APPROVED_COMPONENTS=1`; any future default flip requires closing the parity findings recorded in `DHI-04_LAYOUT_MATRIX.md`.
