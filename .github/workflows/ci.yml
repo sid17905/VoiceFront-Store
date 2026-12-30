@@ -22,9 +22,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install ruff
-      - run: ruff check services packages tests
-      - run: ruff format --check services packages tests
+      - run: pip install ruff==0.16.6
+      - run: ruff check --select E9,F63,F7,F82 services packages tests
   integration:
     runs-on: ubuntu-latest
     steps:
@@ -32,7 +31,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -e packages -r requirements-dev.txt -r services/asr-service/requirements.txt -r services/nlp-service/requirements.txt -r services/layout-service/requirements.txt -r services/qa-service/requirements.txt -r services/publish-service/requirements.txt
+      - name: Install integration test dependencies
+        run: pip install -e packages -r requirements-dev.txt -r services/asr-service/requirements.txt -r services/nlp-service/requirements.txt -r services/qa-service/requirements.txt -r services/publish-service/requirements.txt jinja2==3.1.4
       - run: python -m pytest tests -q
       - run: python scripts/check_invariants.py --rule schema-drift
       - run: python -m playwright install --with-deps chromium

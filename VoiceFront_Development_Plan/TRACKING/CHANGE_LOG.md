@@ -77,6 +77,22 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-28 | Siddhesh | Finding / Decision | `D-08`, `SID-05` | D-08 wording says `X-Internal-Token` | Current contract/implementation use `X-API-Key`; reconciliation needed | `docs/DECISIONS.md` D-08 conflicts with D-03 and the fixed API contract. No header or contract was changed silently; human/owner confirmation is needed to update D-08 wording. |
 | 2026-12-28 | Siddhesh | Blocker | `B-015`, `SID-05`, `SID-08`, `SID-10` | Not recorded | OPEN residual risk | `RateLimiter` state is per-process/in-memory (effective limits multiply by replicas) and `_client_ip()` trusts the first `X-Forwarded-For` value. Recorded in `BLOCKER_LOG.md`; no SID-05 acceptance blocker. |
 
+## Persistence Evidence — 2026-12-29
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-29 | Siddhesh | Status / Evidence | `SID-06` / 2026-12-30 / Siddhesh | `NOT STARTED` | `COMPLETED` | Added `TRACKING/SID-06_PERSISTENCE_EVIDENCE.md`; labeled `database.py`, `auth.py` and `tenant.py` as unwired placeholders; documented actual storage in `README.md` and `ARCHITECTURE_OVERVIEW.md`. Repository-wide import/symbol/dependency closure checks exited 0 with 0 matches; `I-S1` secrets check and helper syntax compile passed; no helper code deleted. |
+| 2026-12-29 | Siddhesh | Scope / Decision | `D-03`, `D-09`, `D-13`, `SID-06` | Implicit persistence assumptions | Explicitly deferred scope | User accounts, server-side shop/account DB, Postgres, Redis, JWT/session auth and multi-tenancy remain deferred unless explicitly requested; QA SQLite stays optimization-only; `shop_id` remains accepted-but-ignored. No new `DECISION NEEDED` entry required. |
+| 2026-12-29 | Siddhesh | Finding / Carry-forward | `B-008`, `SID-08`, `SAR-06`, `SID-06` | Stale design/env references | Recorded for reconciliation | Legacy docs under `docs/procedure/` and `docs/v2/` and the publish/QA `.env.example` files still mention Postgres, Redis or FAISS. README/architecture now label those docs as planning history; full doc/config cleanup stays with `SID-08` and `SAR-06` because those files are outside SID-06 ownership. |
+
+## Failure Propagation Evidence — 2026-12-30
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-30 | Siddhesh | Status / Evidence | `SID-07` / 2026-12-31 / Siddhesh | `NOT STARTED` | `COMPLETED` | Added `TRACKING/SID-07_FAILURE_PROPAGATION_EVIDENCE.md`; added failure-propagation tests for ASR/NLP/layout/QA/publish and client non-200 propagation; publish blocks failed/unavailable QA before upload; every tested failed gate is logged. Measured: failure suite `8 passed`; security `74 passed`; root `200 passed, 4 skipped`; service suites ASR 26, NLP 7, layout 2, QA 33, publish 18; browser opt-in `2 passed` with `QA_CHROMIUM_CHANNEL=chrome`; Flutter analyze clean and 13 tests passed. |
+| 2026-12-30 | Siddhesh | CI Review | `SID-07`, `I-P2` | CI lint and integration install commands did not match the repository state | CI commands/paths aligned | Pinned `ruff==0.16.6` and restricted the lint gate to `E9,F63,F7,F82` because the full repository has 184 pre-existing Ruff findings and 75 unformatted files; integration install now uses `jinja2==3.1.4` instead of conflicting layout/QA Playwright pins. Browser and Lighthouse skips are explicit opt-ins (`RUN_BROWSER_PIPELINE=1`, `LIGHTHOUSE=1`). |
+| 2026-12-30 | Siddhesh | Finding / Carry-forward | `SID-07`, `B-003`, `B-014`, `SAR-07`, `APP-10` | Local browser/Docker/lint limitations | Recorded for handoff | `B-003` managed Chromium remains unavailable locally; documented Chrome channel passes. `B-014` Docker daemon/v2 remains unavailable locally; `docker-compose config` exits 0. Repository-wide Ruff/format cleanup remains outside SID-07 ownership. No new decision is required. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |

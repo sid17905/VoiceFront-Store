@@ -206,4 +206,73 @@ void main() {
       throwsA(backendError(503, 'ASR_SIMULATOR_MODE')),
     );
   });
+
+  test('publish preserves failed QA gate error envelope', () async {
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.publish(
+          'version-1',
+          'req-publish',
+          apiKey: 'operator-key',
+        ),
+        () => MockClient((request) async {
+          expect(request.url.path, '/v1/publish');
+          expect(request.headers['x-api-key'], 'operator-key');
+          return jsonResponse({
+            'error_code': 'PUBLISH_QA_NOT_PASSED',
+            'message': 'This storefront version did not pass QA.',
+          }, status: 409);
+        }),
+      ),
+      throwsA(
+        backendError(409, 'PUBLISH_QA_NOT_PASSED').having(
+          (error) => error.message,
+          'message',
+          'This storefront version did not pass QA.',
+        ),
+      ),
+    );
+  });
+
+  test('publish preserves unavailable QA upstream error', () async {
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.publish('version-1', 'req-publish'),
+        () => MockClient((_) async => jsonResponse({
+          'error_code': 'PUBLISH_QA_UNAVAILABLE',
+          'message': 'A valid QA result could not be obtained.',
+        }, status: 502)),
+      ),
+      throwsA(backendError(502, 'PUBLISH_QA_UNAVAILABLE')),
+    );
+  });
+
+  test('publish preserves unauthorized API key error', () async {
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.publish('version-1', 'req-publish'),
+        () => MockClient((_) async => jsonResponse({
+          'error_code': 'UNAUTHORIZED',
+          'message': 'missing or invalid API key',
+        }, status: 401)),
+      ),
+      throwsA(backendError(401, 'UNAUTHORIZED')),
+    );
+  });
+
+  test('non-JSON error responses still expose the HTTP status', () async {
+    await expectLater(
+      http.runWithClient(
+        () => VoiceFrontBackendService.publish('version-1', 'req-publish'),
+        () => MockClient((_) async => http.Response('gateway down', 503)),
+      ),
+      throwsA(
+        isA<BackendException>().having(
+          (error) => error.statusCode,
+          'statusCode',
+          503,
+        ),
+      ),
+    );
+  });
 }
