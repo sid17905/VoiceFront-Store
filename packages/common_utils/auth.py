@@ -1,12 +1,13 @@
-"""JWT helpers.
+"""Unwired JWT and password placeholder helpers.
 
-SECURITY: no fallback secret. If JWT_SECRET_KEY is not set, importing this
-module raises. This file is currently imported by nothing; when auth is wired,
-set the secret in the environment.
+No service, package, test, or script imports this module. These helpers are
+retained for a possible future user-auth design and are not part of the current
+API-key-only security boundary (D-03).
 
-Dependencies (`python-jose`, `passlib[bcrypt]`) are intentionally NOT in any
-service requirements yet, because no service uses this module. Add them in the
-same change that wires auth — do not ship an import that fails at runtime.
+The optional `python-jose` and `passlib[bcrypt]` dependencies are intentionally
+not declared because nothing imports this module. Importing the module does not
+authenticate users; token helpers fail closed with RuntimeError when
+JWT_SECRET_KEY is missing or blank.
 """
 from __future__ import annotations
 

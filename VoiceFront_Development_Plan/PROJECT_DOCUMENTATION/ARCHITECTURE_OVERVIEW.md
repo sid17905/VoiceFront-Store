@@ -19,8 +19,11 @@ VoiceFront Store converts a spoken or typed retail brief into a validated `Store
 
 - `packages/schemas/entity_types.py`: Pydantic source of truth for `StorefrontSpec`.
 - `packages/common_utils/`: shared app factory, security/rate limiting, Groq client, validators and bundle storage.
-- Generated layout bundles and repaired bundles live in configurable filesystem directories, normally under `.voicefront/bundles` or Compose volumes.
-- QA history and verified repair patterns use SQLite through `QA_HISTORY_PATH`.
+- Generated and repaired HTML bundles are immutable filesystem artifacts in `LAYOUT_BUNDLE_DIR` and `QA_REPAIRED_BUNDLE_DIR` (defaults `.voicefront/bundles/generated` and `.voicefront/bundles/repaired`, or Compose named volumes). Read-only seed bundles remain under `data/seed/rendered_bundles`.
+- QA history and verified repair patterns use a stdlib `sqlite3` file at `QA_HISTORY_PATH`, containing `rule_failures`, `fix_store` and `verified_patches`. This is QA optimization state only, not a shop, account or application database.
+- `packages/common_utils/database.py`, `auth.py` and `tenant.py` are unwired placeholders with no runtime imports in any service, package, test or script. SQLAlchemy, `python-jose` and `passlib` are not declared dependencies. The files are retained without deletion until an owner approves removal or a persistence/auth scope change.
+- No server-side shop or account database, Postgres, Redis, user accounts, JWT/session authentication or multi-tenancy is implemented (D-03, D-09).
+- Legacy design notes under `docs/procedure/` and `docs/v2/` may describe deferred Postgres, Redis or FAISS designs; they are planning history, not current implementation claims.
 
 ## End-to-End Flow
 
@@ -54,7 +57,7 @@ Flutter text/Android WAV
 
 ## Storage Ownership
 
-- Flutter stores its local workspace in application documents as JSON.
-- Layout writes generated HTML versions.
-- QA reads generated versions and writes repaired versions plus SQLite history.
-- Publish reads stored HTML and writes only under the published storefront prefix.
+- Flutter stores one device-local workspace as `voicefront-workspace.json` in the application-documents directory: draft, page language, validation issues and local versions. It is not synchronized to a server or user account.
+- Layout writes immutable generated HTML versions to `LAYOUT_BUNDLE_DIR`.
+- QA reads generated, repaired and seed bundles in that order, writes immutable repaired versions to `QA_REPAIRED_BUNDLE_DIR`, and writes optimization-only SQLite state to `QA_HISTORY_PATH`. That SQLite file is not an application, shop or account database.
+- Publish reads stored HTML and uploads bytes to S3 under `storefronts/{version_id}/index.html`; it creates no database record.
