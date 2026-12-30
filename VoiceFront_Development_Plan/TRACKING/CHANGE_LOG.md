@@ -90,6 +90,13 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-29 | Sarvesh | Scope / Decision | `SAR-06`, `D-09`, `D-07`, `I-A7` | Learning scope ambiguous | SQLite verified-patch reuse confirmed; FAISS/CodeBERT deferred unless scope changes | The implemented learning mechanism is `history.py` + `learn_engine.py` SQLite reuse of confirmed fixes; no FAISS/CodeBERT dependency or index claims are made. |
 | 2026-12-29 | Sarvesh | Status / Evidence | `SAR-06` / 2026-12-30 / Sarvesh | `NOT STARTED` | `COMPLETED` | Added S3/CloudFront safety verification: CloudFront hostname validation occurs before upload, polling client errors are wrapped as `PUBLISH_S3_FAILED`/`502`, timeout no longer reports a live URL, and tests cover upload → invalidate → poll ordering, prefix isolation, and traversal rejection. Measured: publish `35 passed`, QA `39 passed`, validator/security `28 passed`; evidence in `TRACKING/SAR-06_S3_CLOUDFRONT_SAFETY_EVIDENCE.md`. |
 
+## Implementation Evidence — 2026-12-30
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-30 | Sarvesh | Status / Evidence | `SAR-07` / 2026-12-31 / Sarvesh | `NOT STARTED` | `COMPLETED` | Real-browser localized matrix and versioned publish/repair E2E passed: `2 passed in 47.84s` with system Chrome 159.0.8154.113 and `QA_CHROMIUM_CHANNEL=chrome`. Verified failed-QA `409`, unavailable-QA `502`, repaired-version behavior, and byte-identical stubbed upload; QA `39 passed`, publish `35 passed`, schema drift PASS. Live AWS smoke remains stub-only and is recorded as `B-006`. Evidence in `TRACKING/SAR-07_BROWSER_QA_PUBLISH_SMOKE_EVIDENCE.md`. |
+| 2026-12-30 | Sarvesh | Status / Evidence | `SAR-08` / 2027-01-01 / Sarvesh | `NOT STARTED` | `COMPLETED` | Compose config exited `0` and produced 283 lines; five services, fixed ports, health checks, volume paths, read-only mounts, non-root Dockerfiles, QA Playwright/axe wiring, and publish QA dependency were verified by `tests/security/test_container_hardening.py` (`10 passed, 1 skipped`); validators `28 passed`. Docker build/start/runtime was not run because the daemon is unavailable; recorded honestly as `B-014`. Evidence in `TRACKING/SAR-08_COMPOSE_CONTAINER_HARDENING_EVIDENCE.md`. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
