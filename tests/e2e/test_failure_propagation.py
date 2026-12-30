@@ -247,6 +247,9 @@ def test_publish_runs_qa_before_upload_and_logs_completion(monkeypatch):
     monkeypatch.setenv("ENV", "dev")
     monkeypatch.delenv("INTERNAL_API_KEY", raising=False)
     monkeypatch.setenv("PUBLISH_DOMAIN", "storefront.example.test")
+    monkeypatch.setenv("PUBLISH_S3_BUCKET", "test-bucket")
+    monkeypatch.setenv("PUBLISH_CLOUDFRONT_DIST_ID", "EXAMPLE123")
+    monkeypatch.setenv("PUBLISH_AWS_REGION", "ap-south-1")
     monkeypatch.setenv("QA_URL", "http://qa.example.test")
     client = TestClient(load_app("publish-service"))
     publish_router = sys.modules["routers.publish"]
