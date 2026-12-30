@@ -64,6 +64,7 @@ services:
       LAYOUT_TEMPLATE_DIR: ""
       LAYOUT_BUNDLE_DIR: /app/runtime/generated
       LAYOUT_APPROVED_COMPONENTS: ${LAYOUT_APPROVED_COMPONENTS:-0}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
     volumes:
       - ../../services/layout-service:/app/services/layout-service
       - ../../packages:/app/packages

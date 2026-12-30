@@ -20,7 +20,6 @@ import uuid
 from collections import defaultdict
 
 from fastapi import HTTPException, Request
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse
 
 DEFAULT_LIMITS: dict[str, int] = {
@@ -69,7 +68,7 @@ class RateLimiter:
     """Fixed-window limiter keyed by (route, client ip)."""
 
     def __init__(self, limits: dict[str, int] | None = None, window_seconds: int = 60):
-        self.limits = limits or DEFAULT_LIMITS
+        self.limits = DEFAULT_LIMITS if limits is None else limits
         self.window = window_seconds
         self._hits: dict[tuple[str, str], list[float]] = defaultdict(list)
         self._lock = threading.Lock()
@@ -91,40 +90,96 @@ class RateLimiter:
         return True
 
 
-class SecurityMiddleware(BaseHTTPMiddleware):
-    """Applies a body cap and a rate limit to configured routes."""
+class SecurityMiddleware:
+    """Apply a body cap and a rate limit to configured routes.
+
+    This is a pure ASGI middleware so undeclared/chunked bodies can be capped
+    without buffering the entire request in a BaseHTTPMiddleware wrapper.
+    """
 
     def __init__(self, app, *, limits: dict[str, int] | None = None,
                  body_caps: dict[str, int] | None = None, window_seconds: int = 60):
-        super().__init__(app)
+        self.app = app
         self.limiter = RateLimiter(limits, window_seconds)
-        self.body_caps = body_caps or DEFAULT_BODY_CAPS
+        self.body_caps = DEFAULT_BODY_CAPS if body_caps is None else body_caps
 
-    async def dispatch(self, request: Request, call_next):
-        path = request.url.path
+    async def _error(self, scope, receive, send, status_code: int, error_code: str,
+                     message: str, request: Request, headers: dict[str, str] | None = None):
+        response = _error_response(status_code, error_code, message, request, headers=headers)
+        await response(scope, receive, send)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope, receive)
+        path = scope.get("path", "")
         cap = self.body_caps.get(path)
+        declared_length: int | None = None
         if cap is not None:
             declared = request.headers.get("content-length")
             if declared is not None:
                 try:
-                    if int(declared) > cap:
-                        return _error_response(
-                            413, "REQUEST_TOO_LARGE", f"body exceeds {cap} bytes", request,
-                        )
+                    declared_length = int(declared)
                 except ValueError:
-                    return _error_response(
-                        400, "INVALID_CONTENT_LENGTH",
+                    await self._error(
+                        scope, receive, send, 400, "INVALID_CONTENT_LENGTH",
                         "Content-Length is not a number", request,
                     )
+                    return
+                if declared_length < 0:
+                    await self._error(
+                        scope, receive, send, 400, "INVALID_CONTENT_LENGTH",
+                        "Content-Length must not be negative", request,
+                    )
+                    return
+                if declared_length > cap:
+                    await self._error(
+                        scope, receive, send, 413, "REQUEST_TOO_LARGE",
+                        f"body exceeds {cap} bytes", request,
+                    )
+                    return
 
         if path in (self.limiter.limits or {}):
             if not self.limiter.hit(path, _client_ip(request)):
-                return _error_response(
-                    429, "RATE_LIMITED", "too many requests; retry later", request,
+                await self._error(
+                    scope, receive, send, 429, "RATE_LIMITED",
+                    "too many requests; retry later", request,
                     headers={"Retry-After": str(self.limiter.window)},
                 )
+                return
 
-        return await call_next(request)
+        if cap is not None and declared_length is None:
+            buffered = []
+            total = 0
+            while True:
+                message = await receive()
+                if message["type"] == "http.disconnect":
+                    return
+                if message["type"] != "http.request":
+                    buffered.append(message)
+                    break
+                total += len(message.get("body", b""))
+                if total > cap:
+                    await self._error(
+                        scope, receive, send, 413, "REQUEST_TOO_LARGE",
+                        f"body exceeds {cap} bytes", request,
+                    )
+                    return
+                buffered.append(message)
+                if not message.get("more_body", False):
+                    break
+
+            async def replay_receive():
+                if buffered:
+                    return buffered.pop(0)
+                return await receive()
+
+            await self.app(scope, replay_receive, send)
+            return
+
+        await self.app(scope, receive, send)
 
 
 def require_api_key(request: Request) -> None:
@@ -141,8 +196,8 @@ def require_api_key(request: Request) -> None:
                                 detail={"error_code": "AUTH_NOT_CONFIGURED",
                                         "message": "INTERNAL_API_KEY is not set"})
         return
-    supplied = request.headers.get("x-api-key", "")
-    if not hmac.compare_digest(supplied, expected):
+    supplied = request.headers.get("x-api-key", "").encode("utf-8")
+    if not hmac.compare_digest(supplied, expected.encode("utf-8")):
         raise HTTPException(status_code=401,
                             detail={"error_code": "UNAUTHORIZED",
                                     "message": "missing or invalid API key"})

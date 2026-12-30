@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +20,7 @@ from common_utils.security import (  # noqa: E402
     SecurityMiddleware,
     require_api_key,
 )
+from common_utils.service_app import create_app  # noqa: E402
 
 
 def make_app(**kwargs) -> FastAPI:
@@ -80,6 +81,27 @@ def test_413_on_declared_oversize_body():
     assert r.json()["error_code"] == "REQUEST_TOO_LARGE"
 
 
+def test_413_on_chunked_oversize_body_without_content_length():
+    client = TestClient(make_app(body_caps={"/v1/nlp/extract": 10}, limits={}))
+    r = client.post("/v1/nlp/extract", content=iter([b"x" * 6, b"x" * 6]))
+    assert r.status_code == 413
+    assert r.json()["error_code"] == "REQUEST_TOO_LARGE"
+
+
+def test_chunked_body_within_cap_is_replayed_to_handler():
+    app = FastAPI()
+    app.add_middleware(SecurityMiddleware, body_caps={"/v1/nlp/extract": 20}, limits={})
+
+    @app.post("/v1/nlp/extract")
+    async def extract(request: Request):
+        return {"body": (await request.body()).decode("ascii")}
+
+    client = TestClient(app)
+    r = client.post("/v1/nlp/extract", content=iter([b"abc", b"def"]))
+    assert r.status_code == 200
+    assert r.json() == {"body": "abcdef"}
+
+
 def test_health_is_not_limited_or_capped():
     client = TestClient(make_app(limits={"/v1/nlp/extract": 1},
                                  body_caps={"/v1/nlp/extract": 1}))
@@ -112,6 +134,21 @@ def test_key_rejected_when_wrong(monkeypatch):
     assert client.post("/protected", headers={"X-API-Key": "nope"}).status_code == 401
 
 
+def test_non_ascii_api_key_is_rejected(monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_KEY", "s3cret")
+    monkeypatch.setenv("ENV", "dev")
+    scope = {
+        "type": "http", "method": "POST", "path": "/protected", "scheme": "http",
+        "query_string": b"", "headers": [(b"x-api-key", b"\xff")],
+        "server": ("testserver", 80), "client": ("127.0.0.1", 1234),
+        "http_version": "1.1", "root_path": "",
+    }
+    with pytest.raises(HTTPException) as error:
+        require_api_key(Request(scope))
+    assert error.value.status_code == 401
+    assert error.value.detail["error_code"] == "UNAUTHORIZED"
+
+
 def test_key_optional_in_dev(monkeypatch):
     monkeypatch.delenv("INTERNAL_API_KEY", raising=False)
     monkeypatch.setenv("ENV", "dev")
@@ -124,6 +161,31 @@ def test_key_required_in_production(monkeypatch):
     monkeypatch.setenv("ENV", "production")
     client = TestClient(app_with_key())
     assert client.post("/protected").status_code == 503
+
+
+def test_blank_key_required_in_production(monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_KEY", "   ")
+    monkeypatch.setenv("ENV", "production")
+    client = TestClient(app_with_key())
+    assert client.post("/protected").status_code == 503
+
+
+def test_default_cors_does_not_reflect_unknown_origin(monkeypatch):
+    monkeypatch.delenv("ALLOWED_ORIGINS", raising=False)
+    client = TestClient(create_app("cors-test", "1.0.0"))
+    allowed = client.get("/health", headers={"Origin": "http://localhost:3000"})
+    assert allowed.headers.get("access-control-allow-origin") == "http://localhost:3000"
+    denied = client.get("/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in denied.headers
+
+
+def test_configured_cors_allows_only_explicit_origins(monkeypatch):
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://app.example, https://admin.example")
+    client = TestClient(create_app("cors-test", "1.0.0"))
+    allowed = client.get("/health", headers={"Origin": "https://admin.example"})
+    assert allowed.headers.get("access-control-allow-origin") == "https://admin.example"
+    denied = client.get("/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in denied.headers
 
 
 def test_default_limits_cover_every_route():

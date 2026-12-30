@@ -50,7 +50,11 @@ try:
     from common_utils.security import require_api_key
 except ImportError:  # pragma: no cover
     def require_api_key() -> None:  # type: ignore[misc]
-        return None
+        raise HTTPException(
+            status_code=503,
+            detail={"error_code": "AUTH_NOT_CONFIGURED",
+                    "message": "security dependency is unavailable"},
+        )
 
 router = APIRouter()
 

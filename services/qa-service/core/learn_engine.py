@@ -37,7 +37,7 @@ def recalled_patches(html: str, rules: set[str]) -> set[str]:
                 "SELECT rule_id FROM verified_patches WHERE signature = ?", (_signature(html),),
             )
             return {row[0] for row in rows if row[0] in rules and row[0] in FIXERS}
-    except sqlite3.Error:
+    except (sqlite3.Error, OSError):
         return set()
 
 
@@ -52,7 +52,7 @@ def learn_patch(html: str, rule_id: str, source: str) -> None:
                 "ON CONFLICT(signature, rule_id) DO UPDATE SET uses = uses + excluded.uses",
                 (_signature(html), rule_id, int(source == "reused")),
             )
-    except sqlite3.Error:
+    except (sqlite3.Error, OSError):
         return
     record_fix(rule_id, source)
 
