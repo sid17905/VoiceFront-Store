@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 SERVICE = Path(__file__).resolve().parents[1]
 if str(SERVICE) not in sys.path:
     sys.path.insert(0, str(SERVICE))
@@ -81,3 +83,23 @@ def test_private_statement_is_ignored():
     }
     with patch("core.s3_uploader._s3_client", return_value=policy_client(policy)):
         assert s3_uploader.verify_prefix_isolation() is True
+
+
+def test_prefix_scoped_put_grant_does_not_make_read_public():
+    bucket = s3_uploader.S3_BUCKET
+    policy = {
+        "Statement": [{
+            "Effect": "Allow", "Principal": "*", "Action": "s3:PutObject",
+            "Resource": f"arn:aws:s3:::{bucket}/storefronts/*",
+        }]
+    }
+    with patch("core.s3_uploader._s3_client", return_value=policy_client(policy)):
+        assert s3_uploader.verify_prefix_isolation() is True
+
+
+@pytest.mark.parametrize("bad_version", ["../etc", "a/b", "..\\secret", "bad%2fid", "x" * 65])
+def test_storefront_key_rejects_unsafe_version_ids(bad_version):
+    from common_utils.validators import InvalidIdentifier
+
+    with pytest.raises(InvalidIdentifier):
+        s3_uploader._storefront_key(bad_version)

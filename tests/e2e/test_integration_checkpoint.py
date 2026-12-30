@@ -177,7 +177,8 @@ def test_artifact_lifecycle_layout_qa_repair_publish(tmp_path):
         publisher = stack.enter_context(running_service(
             "publish-service",
             {**env, "QA_URL": qa, "CAPTURED_UPLOAD": str(uploaded),
-             "PUBLISH_CLOUDFRONT_DIST_ID": "TEST", "PUBLISH_S3_BUCKET": "voicefront-test"},
+             "PUBLISH_CLOUDFRONT_DIST_ID": "TEST", "PUBLISH_S3_BUCKET": "voicefront-test",
+             "PUBLISH_AWS_REGION": "ap-south-1"},
             tmp_path / "publish.log", PUBLISH_WITH_STUB_AWS,
         ))
         spec = {

@@ -68,6 +68,12 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 |---|---|---|---|---|---|---|
 | 2026-12-27 | Siddhesh | Status / Evidence | `SID-04` / 2026-12-28 / Siddhesh | `NOT STARTED` | `COMPLETED` | Added `INTEGRATION/M1_INTEGRATION_CHECKPOINT.md` with lifecycle diagram and measured health/lifecycle evidence. All five `/health` endpoints returned 200; offline NLP fallback -> layout returned UUIDv4 version with byte-matching generated bundle; QA stored a repaired revision separately; publish enforced fresh QA and uploaded exact bytes with stubbed AWS; `I-A6` import check passed. Measured on `main`: root `174 passed, 4 skipped`, contract `63 passed`, browser lifecycle `1 passed`, `tests/e2e/test_versioned_publish.py` `2 passed`, `docker-compose config` exit 0. Docker daemon unavailable (`B-014`). |
 
+## Implementation Evidence â€” 2026-12-28
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-28 | Sarvesh | Status / Evidence | `SAR-05` / 2026-12-29 / Sarvesh | `NOT STARTED` | `COMPLETED` | SQLite history/learning now tolerate corrupt, unwritable and locked databases without crashing QA; stale or unsupported learned rows are filtered by requested rule and deterministic fixer; SORT tie behavior is verified; publish requires domain, S3 bucket, CloudFront distribution and valid region before upload. Measured: QA `39 passed`, publish `26 passed`, browser versioned publish/repair E2E `1 passed`, schema drift PASS. Evidence in `TRACKING/SAR-05_SQLITE_PUBLISH_CONFIG_EVIDENCE.md`. |
+
 ## Security Evidence — 2026-12-28
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
@@ -92,6 +98,13 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-30 | Siddhesh | Status / Evidence | `SID-07` / 2026-12-31 / Siddhesh | `NOT STARTED` | `COMPLETED` | Added `TRACKING/SID-07_FAILURE_PROPAGATION_EVIDENCE.md`; added failure-propagation tests for ASR/NLP/layout/QA/publish and client non-200 propagation; publish blocks failed/unavailable QA before upload; every tested failed gate is logged. Measured: failure suite `8 passed`; security `74 passed`; root `200 passed, 4 skipped`; service suites ASR 26, NLP 7, layout 2, QA 33, publish 18; browser opt-in `2 passed` with `QA_CHROMIUM_CHANNEL=chrome`; Flutter analyze clean and 13 tests passed. |
 | 2026-12-30 | Siddhesh | CI Review | `SID-07`, `I-P2` | CI lint and integration install commands did not match the repository state | CI commands/paths aligned | Pinned `ruff==0.16.6` and restricted the lint gate to `E9,F63,F7,F82` because the full repository has 184 pre-existing Ruff findings and 75 unformatted files; integration install now uses `jinja2==3.1.4` instead of conflicting layout/QA Playwright pins. Browser and Lighthouse skips are explicit opt-ins (`RUN_BROWSER_PIPELINE=1`, `LIGHTHOUSE=1`). |
 | 2026-12-30 | Siddhesh | Finding / Carry-forward | `SID-07`, `B-003`, `B-014`, `SAR-07`, `APP-10` | Local browser/Docker/lint limitations | Recorded for handoff | `B-003` managed Chromium remains unavailable locally; documented Chrome channel passes. `B-014` Docker daemon/v2 remains unavailable locally; `docker-compose config` exits 0. Repository-wide Ruff/format cleanup remains outside SID-07 ownership. No new decision is required. |
+
+## Implementation Evidence — 2026-12-29
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-29 | Sarvesh | Scope / Decision | `SAR-06`, `D-09`, `D-07`, `I-A7` | Learning scope ambiguous | SQLite verified-patch reuse confirmed; FAISS/CodeBERT deferred unless scope changes | The implemented learning mechanism is `history.py` + `learn_engine.py` SQLite reuse of confirmed fixes; no FAISS/CodeBERT dependency or index claims are made. |
+| 2026-12-29 | Sarvesh | Status / Evidence | `SAR-06` / 2026-12-30 / Sarvesh | `NOT STARTED` | `COMPLETED` | Added S3/CloudFront safety verification: CloudFront hostname validation occurs before upload, polling client errors are wrapped as `PUBLISH_S3_FAILED`/`502`, timeout no longer reports a live URL, and tests cover upload → invalidate → poll ordering, prefix isolation, and traversal rejection. Measured: publish `35 passed`, QA `39 passed`, validator/security `28 passed`; evidence in `TRACKING/SAR-06_S3_CLOUDFRONT_SAFETY_EVIDENCE.md`. |
 
 ## Change Entry Template
 
