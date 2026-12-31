@@ -39,6 +39,26 @@ terraform plan \
 
 `terraform apply` is a **human action** (decision D-05). Do not run it from CI.
 
+## Deployment Environment Checklist
+
+Terraform outputs supply the non-secret publish-service configuration. Record
+the measured values for the target environment; do not commit credentials or
+secret values.
+
+| Service variable | Source | Requirement |
+|---|---|---|
+| `PUBLISH_AWS_REGION` | Terraform `aws_region` | Must match the provisioned bucket/CloudFront region; default `ap-south-1`. |
+| `PUBLISH_S3_BUCKET` | `terraform output bucket_name` | Exact bucket name from the approved environment. |
+| `PUBLISH_CLOUDFRONT_DIST_ID` | `terraform output cloudfront_distribution_id` | Distribution ID used for invalidation. |
+| `PUBLISH_DOMAIN` | `terraform output cloudfront_domain_name` or approved custom domain | Hostname only; the publish service constructs `https://{domain}/storefronts/{version_id}/index.html`. |
+| `INTERNAL_API_KEY` | Approved secret injection/IAM process | Required by publish-service authentication; never store in Terraform variables or tracked files. |
+| AWS credentials | Approved IAM role or environment injection | Publish-service needs scoped S3 write and CloudFront invalidation permissions; never commit credentials. |
+
+Custom-domain deployment requires an ACM certificate in `us-east-1`, DNS
+configuration, and an explicit `aliases`/`viewer_certificate` Terraform change.
+The checked-in configuration intentionally uses the default CloudFront domain.
+The operator must review the plan and approve `terraform apply` separately.
+
 ## State
 
 No remote backend is configured. State is local. Before a shared or production
