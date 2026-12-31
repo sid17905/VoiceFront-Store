@@ -35,3 +35,65 @@ Both opt-in tests passed on 2026-12-24 with `QA_CHROMIUM_CHANNEL=chrome` (`2 pas
 - Android device rehearsal and live S3/CloudFront publication for each language. This includes CDN latency and a byte comparison against the audited artifacts.
 - A separate FAISS/CodeBERT comparison against verified SQLite repair reuse.
 - Repository-wide Ruff lint and format cleanup. The focused syntax and correctness checks on changed Python files passed.
+
+## Release Candidate Evidence (measured 2026-12-31)
+
+Environment: Windows host, Python 3.14, Flutter 3.47.2 / Dart toolchain for the client,
+system Google Chrome `159.0.8154.113` for browser QA, and offline/stubbed AWS clients.
+No target is recorded as a result.
+
+| Check | Command | Measured result |
+|---|---|---|
+| Root suite | `python -m pytest tests -q --basetemp .tmp/sid11-root` | `210 passed, 5 skipped in 118.68s`; exit 0 |
+| ASR service | `python -m pytest services/asr-service/tests -q` | `26 passed in 3.29s`; exit 0 |
+| NLP service | `python -m pytest services/nlp-service/tests -q` | `7 passed in 3.27s`; exit 0 |
+| Layout service | `python -m pytest tests -q --basetemp .tmp/sid11-layout` (service cwd) | `9 passed in 9.72s`; exit 0 |
+| QA service | `python -m pytest tests -q --basetemp ..\..\.tmp\sid11-qa` (service cwd) | `39 passed in 7.18s`; exit 0 |
+| Publish service | `python -m pytest services/publish-service/tests -q` | `35 passed in 5.21s`; exit 0 |
+| Failure propagation | `python -m pytest tests/e2e/test_failure_propagation.py -q --basetemp .tmp/sid11-failure` | `8 passed in 5.77s`; exit 0 |
+| Security regression | `python -m pytest tests/security -q --basetemp .tmp/sid10-security-rs -rs` | `84 passed, 1 skipped in 7.23s`; exit 0; skip is Docker daemon unavailable (`B-014`) |
+| Browser E2E | `RUN_BROWSER_PIPELINE=1 QA_CHROMIUM_CHANNEL=chrome python -m pytest tests/e2e/test_versioned_publish.py -q --basetemp .tmp/sid10-e2e` | `2 passed in 220.86s`; exit 0 |
+| Flutter analyze | `flutter analyze --no-pub` in `voicefront` | `No issues found!` (108.3s); exit 0 |
+| Flutter tests | `flutter test --no-pub` in `voicefront` | `+17: All tests passed!`; exit 0 |
+| Schema drift | `python scripts/check_invariants.py --rule schema-drift` | `PASS schema drift`; exit 0 |
+| Compose config | `docker-compose -f infra/docker/docker-compose.dev.yml config --quiet` | exit 0 (Docker credential-config access warning only) |
+
+The five skips in the standard root run are explicit: the two opt-in
+`tests/e2e/test_versioned_publish.py` tests (run separately above and passed), the
+opt-in browser integration checkpoint, the opt-in Lighthouse test (`LIGHTHOUSE=1`), and
+the Docker-runtime container hardening test (`B-014`). No skip is reported as PASS.
+
+## Release-Candidate Rehearsal Checklist
+
+1. Confirm the fixed five-service topology, ports, routes, and schema drift:
+   `python scripts/check_invariants.py --rule schema-drift`.
+2. Run the standard root and service suites with workspace-local `--basetemp`; keep the
+   opt-in browser/security results separate and record exact skip reasons.
+3. Text demo: submit an English/Hindi/Marathi brief; if `GROQ_API_KEY` is absent, verify
+   the explicit `NLP mode=fallback` path and do not describe it as live.
+4. Voice demo: with an Android device/emulator available, record WAV, verify multipart
+   `audio_file`/`recording.wav`/`audio/wav`, and confirm unsupported-platform and
+   permission notices when the device is unavailable. Never present simulator output as
+   live transcription.
+5. Browser demo: run with `QA_CHROMIUM_CHANNEL=chrome`, verify no critical violations is
+   the pass rule, inspect repaired output and version headers, and keep blocked external
+   resources visible as findings.
+6. Publish demo: run the stubbed QA-gated publish path and verify exact audited bytes;
+   only a human-approved environment may run live S3/CloudFront publication.
+7. Record every command, exit code, skip reason, browser version, and unresolved blocker in
+   `VoiceFront_Development_Plan/TRACKING/`.
+
+## Rehearsal Backup Plan
+
+- **No Groq key/network:** use deterministic NLP fallback and label the mode; ASR live mode
+  must fail closed with `503`, not fabricate content.
+- **No browser/Chrome channel:** retain the browser E2E evidence and use fixture-based QA
+  tests; report the exact `B-003` limitation rather than claiming browser proof.
+- **No Docker daemon:** keep `docker-compose config` evidence and static hardening tests;
+  mark container runtime proof as `B-014` blocked.
+- **No Android device:** use host-side Flutter contract/widget tests and present the
+  pre-generated seed bundles/text flow; mark device rehearsal as blocked.
+- **No AWS credentials:** use stubbed publish tests and never call live publication a
+  verified result (`B-006`).
+- **Interrupted demo:** use pre-generated artifacts under `data/seed/rendered_bundles/` and
+  the recorded proof commands; do not alter fixtures or weaken tests.

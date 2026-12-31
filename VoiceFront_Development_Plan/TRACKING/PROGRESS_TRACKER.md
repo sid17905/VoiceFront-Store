@@ -36,26 +36,36 @@
 | `AAY-07` | 2026-12-31 | Aayush | M02/M03 Evaluation | Audio/text benchmark harness and honest measurement | 7h | NOT STARTED | — |
 | `DHI-07` | 2026-12-31 | Dhiren | M07 Flutter | QA report, repair, preview and local-workspace lifecycle | 6h | NOT STARTED | — |
 | `SAR-07` | 2026-12-31 | Sarvesh | M05/M06/M09 | Browser QA report and controlled publish smoke evidence | 7h | COMPLETED | Real-browser localized matrix and versioned publish/repair E2E passed with system Chrome 159.0.8154.113 and `QA_CHROMIUM_CHANNEL=chrome`: `2 passed in 47.84s`. QA `39 passed`, publish `35 passed`; failed-QA 409, unavailable-QA 502, repaired-version behavior, and byte-identical stubbed upload verified. Live AWS smoke remains blocked by B-006 and is explicitly stub-only. Evidence in `TRACKING/SAR-07_BROWSER_QA_PUBLISH_SMOKE_EVIDENCE.md`. |
-| `SID-08` | 2027-01-01 | Siddhesh | M08/M11 Security/Docs | API-key workflow verification and documentation reconciliation | 6h | NOT STARTED | — |
+| `SID-08` | 2027-01-01 | Siddhesh | M08/M11 Security/Docs | API-key workflow verification and documentation reconciliation | 6h | COMPLETED | Operator-key trace, one-retry 401 handling, in-memory-only key handling, HTTPS/localhost guard (`403 INSECURE_API_HOST`), and stale-doc reconciliation recorded in `TRACKING/SID-08_OPERATOR_KEY_EVIDENCE.md`. Measured: publish `35 passed`; Flutter analyze clean; Flutter `17 passed`. |
 | `AAY-08` | 2027-01-01 | Aayush | M02/M03 Verification | ASR error scenarios and NLP live/fallback measurement | 6h | NOT STARTED | — |
 | `DHI-08` | 2027-01-01 | Dhiren | M07/M04 | Client configuration, errors and maps-scope decision | 6h | NOT STARTED | — |
 | `SAR-08` | 2027-01-01 | Sarvesh | M10 Infrastructure | Compose build/runtime and container hardening checks | 6h | COMPLETED | Compose config passed (`EXIT=0`, 283 lines); five services, fixed ports, health checks, bundle volume paths, read-only mounts, non-root Dockerfiles, and QA Playwright/axe wiring verified. Hardening tests `10 passed, 1 skipped`; validators `28 passed`. Docker build/start/runtime was not run because the daemon is unavailable (B-014). Evidence in `TRACKING/SAR-08_COMPOSE_CONTAINER_HARDENING_EVIDENCE.md`. |
-| `SID-09` | 2027-01-02 | Siddhesh | M09/M11 Integration/Docs | Voice integration coordination and API documentation | 6h | NOT STARTED | — |
+| `SID-09` | 2027-01-02 | Siddhesh | M09/M11 Integration/Docs | Voice integration coordination and API documentation | 6h | COMPLETED | Verified Flutter multipart ASR shape (`recording.wav`, `audio/wav`, `language`, 50s timeout) and transcript-to-extract `{prompt, language}` payload; updated actual environment/API docs. Measured: ASR `26 passed`, NLP `7 passed`, Flutter analyze clean, Flutter `17 passed`. Android device/emulator rehearsal remains environment-blocked. Evidence in `TRACKING/SID-09_VOICE_API_EVIDENCE.md`. |
 | `AAY-09` | 2027-01-02 | Aayush | M09 Integration | Voice pipeline integration support and transcript-to-spec verification | 6h | NOT STARTED | — |
 | `DHI-09` | 2027-01-02 | Dhiren | M07 Flutter | Client accessibility and usability check | 6h | NOT STARTED | — |
 | `SAR-09` | 2027-01-02 | Sarvesh | M10 Infrastructure | Terraform plan and deployment configuration decision | 6h | NOT STARTED | — |
-| `SID-10` | 2027-01-04 | Siddhesh | M09 Integration/Security | Browser E2E coordination and security regression | 7h | NOT STARTED | — |
+| `SID-10` | 2027-01-04 | Siddhesh | M09 Integration/Security | Browser E2E coordination and security regression | 7h | COMPLETED | Security regression `84 passed, 1 skipped` (Docker daemon skip `B-014`); browser E2E `2 passed in 220.86s` with system Chrome `159.0.8154.113` and `QA_CHROMIUM_CHANNEL=chrome`. No external-network failure was misreported; `B-003` managed-Chromium limitation remains. Evidence in `TRACKING/SID-10_BROWSER_SECURITY_EVIDENCE.md`. |
 | `AAY-10` | 2027-01-04 | Aayush | M09 Performance | Voice/NLP latency and fallback path measurement | 6h | NOT STARTED | — |
 | `DHI-10` | 2027-01-04 | Dhiren | M07 Release Hardening | Final platform-scope decision and Flutter regression | 7h | NOT STARTED | — |
 | `SAR-10` | 2027-01-04 | Sarvesh | M09/M05 | Integrated browser/failure-path verification and final QA report | 7h | NOT STARTED | — |
-| `SID-11` | 2027-01-05 | Siddhesh | M11 Release | Release-candidate metrics and rehearsal preparation | 7h | NOT STARTED | — |
+| `SID-11` | 2027-01-05 | Siddhesh | M11 Release | Release-candidate metrics and rehearsal preparation | 7h | COMPLETED | Evidence aggregation and rehearsal/backup plan recorded in `docs/results.md` and `TRACKING/SID-11_RELEASE_CANDIDATE_EVIDENCE.md`; acceptance criteria reconciled as PARTIAL because owner tasks and live proofs remain incomplete. Measured: root `210 passed, 5 skipped`; ASR 26, NLP 7, layout 9, QA 39, publish 35, failure propagation 8, security `84 passed, 1 skipped`, browser 2, Flutter 17; schema drift and Compose config pass. |
 | `AAY-11` | 2027-01-05 | Aayush | M02/M03 Release Candidate | Resolve carried ASR/NLP defects and update service notes | 7h | NOT STARTED | — |
 | `DHI-11` | 2027-01-05 | Dhiren | M04/M07 Release Candidate | Resolve carried layout/client defects for release candidate | 7h | NOT STARTED | — |
 | `SAR-11` | 2027-01-05 | Sarvesh | M10/M11 Release Candidate | Deployment runbook, staging decision and carried QA/publish fixes | 7h | NOT STARTED | — |
-| `SID-12` | 2027-01-06 | Siddhesh | M11 Release | Final regression, rehearsal sign-off and handover report | 6h | NOT STARTED | — |
+| `SID-12` | 2027-01-06 | Siddhesh | M11 Release | Final regression, rehearsal sign-off and handover report | 6h | COMPLETED | Final regression and handover recorded in `TRACKING/SID-12_FINAL_HANDOVER_EVIDENCE.md`; release decision is PARTIAL because owner carry-forward tasks and live/external proofs remain. Measured: root `210 passed, 5 skipped`; ASR 26, NLP 7, layout 9, QA 39, publish 35, security `84 passed, 1 skipped`, Flutter 17, browser `2 passed`; schema drift/diff check pass. |
 | `AAY-12` | 2027-01-06 | Aayush | M11 Release | Final ASR/NLP regression and voice rehearsal support | 6h | NOT STARTED | — |
 | `DHI-12` | 2027-01-06 | Dhiren | M11 Release | Final layout/Flutter regression and rehearsal support | 6h | NOT STARTED | — |
 | `SAR-12` | 2027-01-06 | Sarvesh | M11 Release | Final QA/publish regression and release readiness confirmation | 6h | NOT STARTED | — |
+
+## Release-Candidate Carry-Forward (measured 2026-12-31)
+
+The release gate remains `PARTIAL`; no unfinished task is silently marked complete.
+
+| Owner | Preserved incomplete IDs | Carry-forward reason / next action |
+|---|---|---|
+| Aayush | `AAY-03`, `AAY-04`, `AAY-05`, `AAY-06`, `AAY-07`, `AAY-08`, `AAY-09`, `AAY-10`, `AAY-11`, `AAY-12` | Complete live/fallback measurement and voice follow-up; retain blocked audio/key evidence. |
+| Dhiren | `DHI-06`, `DHI-07`, `DHI-08`, `DHI-09`, `DHI-10`, `DHI-11`, `DHI-12` | Complete client UX/accessibility/lifecycle and platform-scope follow-up. |
+| Sarvesh | `SAR-09`, `SAR-10`, `SAR-11`, `SAR-12` | Complete Terraform/runbook/staging decision and final QA/publish release checks; live AWS remains `B-006`. |
 
 ## Completion Evidence Rules
 

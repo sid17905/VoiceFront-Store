@@ -1653,3 +1653,35 @@ The user approved plan generation and delegated closely related role assignment.
 - No failed or unavailable QA result can reach S3 upload; no secret is committed.
 - Measured results are recorded next to targets, and deferred abstract features are explicitly listed.
 - Final handover includes directory inventory, progress/blocker/change logs, runbook and demo/fallback instructions.
+
+## Final Verification and Handover (measured 2026-12-31)
+
+**Final release decision: PARTIAL.** The plan's hard technical gates are measured and
+green for the current offline/demo scope, but the release is not READY because
+other-owner carry-forward tasks and live/external proofs remain incomplete.
+
+### Final Measured Results
+
+| Check | Result |
+|---|---|
+| Root suite | `210 passed, 5 skipped` (skips: opt-in browser tests, browser integration checkpoint, Lighthouse, Docker runtime `B-014`) |
+| Service suites | ASR `26`, NLP `7`, layout `9`, QA `39`, publish `35` passed |
+| Failure propagation | `8 passed` |
+| Security | `84 passed, 1 skipped` (`B-014` Docker runtime) |
+| Browser E2E | `2 passed` with system Chrome `159.0.8154.113` via `QA_CHROMIUM_CHANNEL=chrome` |
+| Flutter | analyze clean; `17` tests passed |
+| Schema drift / Compose config | `PASS schema drift`; Compose config exit 0 |
+
+### Remaining Work and Next Actions
+
+- Preserve unfinished IDs in `TRACKING/PROGRESS_TRACKER.md`: AAY-03 through AAY-12,
+  DHI-06 through DHI-12, and SAR-09 through SAR-12.
+- Keep `B-001`, `B-003`, `B-005`, `B-006`, `B-008`, `B-014`, and `B-015` visible in
+  `TRACKING/BLOCKER_LOG.md` with their next actions.
+- Run live audio/device rehearsal only with approved clips, keys, and an Android
+  device/emulator; run live AWS publication only after human approval.
+- Do not claim release READY until the acceptance criteria are fully met and the
+  rehearsal/backup evidence is complete.
+
+The detailed handover is in `TRACKING/SID-12_FINAL_HANDOVER_EVIDENCE.md`; measured
+commands and the rehearsal/backup plan are in `docs/results.md`.

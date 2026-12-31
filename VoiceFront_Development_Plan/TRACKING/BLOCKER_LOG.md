@@ -20,6 +20,13 @@
 | B-014 | 2026-12-27 | Sarvesh | Medium | Docker daemon is unavailable and the `docker compose` v2 plugin is absent; `docker-compose` v5.6.0 exists and `docker-compose -f infra/docker/docker-compose.dev.yml config` passes | Compose container runtime was not smoke-tested during SID-04; isolated uvicorn processes were used for the five-service health checkpoint | Run the Compose build/runtime check in SAR-08 on a host with an available Docker daemon; keep isolated-process evidence until then | 2027-01-01 |
 | B-015 | 2026-12-28 | Siddhesh | Medium | `RateLimiter` stores and checks hits in memory per process, and `_client_ip()` trusts the first `X-Forwarded-For` value | Multi-replica deployments multiply effective limits (N times D-18 values); a spoofed forwarded header can evade per-IP limits if ingress does not sanitize it | Keep SID-05 evidence and SID-08 configuration guidance explicit; before multi-replica or direct internet deployment, define a trusted-proxy policy and use a shared limiter store or ingress-level rate limiting, subject to D-09/human decision | 2027-01-01 |
 
+## Verification Notes
+
+| Date | Task | Note |
+|---|---|---|
+| 2026-12-31 | `SID-10` | Security regression passed with workspace-local temp (`84 passed, 1 skipped`); the skip is `B-014` because the Docker daemon is unavailable. Browser E2E passed with system Chrome `159.0.8154.113` and `QA_CHROMIUM_CHANNEL=chrome` (`2 passed`). `B-003` remains the managed-Chromium limitation; no new product blocker was introduced. |
+| 2026-12-31 | `SID-12` | Final regression green for offline/demo scope: root `210 passed, 5 skipped`, service suites `26/7/9/39/35`, security `84 passed, 1 skipped`, Flutter analyze clean and `17 passed`, browser E2E `2 passed`. Release decision remains PARTIAL; `B-001`, `B-003`, `B-005`, `B-006`, `B-008`, `B-014`, and `B-015` stay open with next actions in `SID-12_FINAL_HANDOVER_EVIDENCE.md`. |
+
 ## New Blocker Template
 
 | Field | Value |

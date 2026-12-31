@@ -41,6 +41,7 @@ Flutter text/Android WAV
 ## Security and Auth Boundaries
 
 - `X-API-Key` protects `POST /v1/publish` and `POST /v1/layout/scrape` when `INTERNAL_API_KEY` is set. Missing or invalid keys return `401 UNAUTHORIZED`; `ENV=production` with an unset or blank key fails closed with `503 AUTH_NOT_CONFIGURED`.
+- Flutter sends `X-API-Key` only for publish after the operator enters it in response to a `401`. The key is held in memory for the session, is never written to `voicefront-workspace.json` or logs, and is refused over plaintext HTTP unless `API_HOST` is `localhost`, `127.0.0.1`, or the Android emulator alias `10.0.2.2` (error `403 INSECURE_API_HOST`).
 - Development (`ENV=dev`) intentionally permits a missing key so local/offline flows work; production deployments must configure `INTERNAL_API_KEY` and explicit `ALLOWED_ORIGINS`.
 - Per-route rate limits (60-second window; D-18 values) and request body caps apply to public routes. Body caps are enforced for declared `Content-Length` and for chunked bodies without `Content-Length`. Rate-limit state is per-process and in-memory, so effective limits multiply by the number of replicas; `X-Forwarded-For` must be sanitized by a trusted proxy before direct internet exposure.
 - CORS defaults to explicit `http://localhost:3000,http://localhost:8080` origins with credentials disabled; `ALLOWED_ORIGINS` supplies an explicit comma-separated allow-list. A wildcard origin is not a default and must not be used in production.
