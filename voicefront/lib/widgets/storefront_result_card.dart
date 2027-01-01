@@ -59,7 +59,11 @@ class StorefrontResultCard extends StatelessWidget {
                     .map((id) => ListTile(title: Text(id)))
                     .toList(),
               ),
-            if (version.url != null) SelectableText(version.url!),
+            if (version.url != null)
+              Semantics(
+                container: true,
+                child: SelectionArea(child: Text(version.url!)),
+              ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,

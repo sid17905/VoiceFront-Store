@@ -1045,6 +1045,14 @@ void _versionTests() {
       expect(_publishFor(tester, 'original').onPressed, isNull);
       expect(_publishFor(tester, 'revision').onPressed, isNotNull);
       expect(find.text(live), findsOneWidget);
+      final link = find.descendant(
+        of: find.byType(SelectionArea),
+        matching: find.text(live),
+      );
+      expect(
+        tester.getSemantics(link),
+        isSemantics(label: live, isTextField: false),
+      );
     },
   );
 

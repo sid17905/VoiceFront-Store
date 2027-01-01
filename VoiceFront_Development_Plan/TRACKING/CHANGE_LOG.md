@@ -183,6 +183,8 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2027-01-01 | Dhiren | Evidence | `DHI-10` / 2027-01-04 | IN PROGRESS | COMPLETED | F1 green, 69 Flutter tests passed and web built. Fixed interrupted recording and transcript overwrite. Chrome preserved typed text with no audio request. Android-only recording remains unverified on hardware under B-018. See the January 4 sheet. |
 | 2027-01-01 | Dhiren | Status | `DHI-11` / 2027-01-05 | NOT STARTED | IN PROGRESS | DHI-08 through DHI-10 passed the available checks at `6f324e6`. Reviewing saved drafts, version history, layout parity and downstream effects of the reported extraction errors. |
 | 2027-01-01 | Dhiren | Evidence | `DHI-11` / 2027-01-05 | IN PROGRESS | COMPLETED | F1 and eight layout verifiers green. Flutter 73, root layout 49 and service layout 11 passed. Fixed warning retention, grouped price entry, workspace recovery, saved links, component prices, descriptions and anchors. See January 5 for upstream BUG-001 and BUG-002. |
+| 2027-01-01 | Dhiren | Status | `DHI-12` / 2027-01-06 | NOT STARTED | IN PROGRESS | Checking candidate `2e5bc40` after DHI-11, SID-11, AAY-11 and SAR-11. Running the final matrix and preparing a local current-backend rehearsal with Chrome, fallback NLP and stubbed AWS. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-12` / 2027-01-06 | IN PROGRESS | COMPLETED | 73 Flutter, 49 root layout and 11 service tests passed. F1, web build, 30-page matrix, L6 and versioned integration passed. Corrected the two extracted prices in Chrome. QA passed and all 6,516 bytes matched the stub upload. January 6 lists B-018, web limitations and upstream defects. |
 
 ## Change Entry Template
 
