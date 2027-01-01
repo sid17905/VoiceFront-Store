@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show IOException;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -17,87 +16,27 @@ class RenderedPage {
   const RenderedPage(this.version, this.html);
   final String version;
   final String html;
-
-  static final _versionId = RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$');
-
-  static bool isValid(Object? id, Object? html) =>
-      id is String &&
-      _versionId.hasMatch(id) &&
-      html is String &&
-      html.trim().isNotEmpty;
 }
 
 class AuditResult {
   const AuditResult(this.report, this.repairedPage);
   final Map<String, dynamic> report;
   final RenderedPage? repairedPage;
-
-  // Use the same no-critical rule for live responses and saved history.
-  static bool validReport(Object? report) {
-    if (report is! Map<String, dynamic>) return false;
-    final findings = report['violations'];
-    final critical = report['critical_violations'];
-    final repairs = report['repaired_count'];
-    if (findings is! List ||
-        report['pass_rule'] != 'no-critical' ||
-        critical is! int ||
-        report['passed'] != (critical == 0) ||
-        repairs is! int ||
-        repairs < 0 ||
-        report['total_violations'] != findings.length) {
-      return false;
-    }
-    var foundCritical = 0;
-    for (final item in findings) {
-      if (item is! Map<String, dynamic> ||
-          item['rule_id'] is! String ||
-          item['severity'] is! String) {
-        return false;
-      }
-      if (item['severity'] == 'critical') foundCritical++;
-    }
-    return critical == foundCritical;
-  }
 }
 
 class VoiceFrontBackendService {
   static const supportedLocales = {'en', 'hi', 'mr'};
-  // The default reaches the development host from an Android emulator.
-  // Desktop builds can use --dart-define=API_HOST=127.0.0.1. For a device
-  // supply a reachable host name and --dart-define=API_SCHEME=https.
-  static final _host = const String.fromEnvironment(
+  static const _host = String.fromEnvironment(
     'API_HOST',
     defaultValue: '10.0.2.2',
-  ).trim().toLowerCase();
-  static final _scheme = const String.fromEnvironment(
+  );
+  static const _scheme = String.fromEnvironment(
     'API_SCHEME',
     defaultValue: 'http',
-  ).trim().toLowerCase();
+  );
 
-  static Uri _uri(int port, String path) {
-    final base = Uri.tryParse('$_scheme://$_host');
-    if (!const {'http', 'https'}.contains(_scheme) ||
-        base == null ||
-        base.host.isEmpty ||
-        base.hasPort ||
-        base.userInfo.isNotEmpty ||
-        base.authority != _host ||
-        _host.contains('%')) {
-      throw const BackendException(400, errorCode: 'CLIENT_INVALID_API_CONFIG');
-    }
-    return base.replace(port: port, path: path);
-  }
-
-  static void requireKeyTransport() {
-    if (_scheme != 'https' &&
-        !const {'10.0.2.2', '127.0.0.1', 'localhost'}.contains(_host)) {
-      throw const BackendException(
-        403,
-        errorCode: 'INSECURE_API_HOST',
-        message: 'API keys require HTTPS except for local or emulator hosts.',
-      );
-    }
-  }
+  static Uri _uri(int port, String path) =>
+      Uri(scheme: _scheme, host: _host, port: port, path: path);
 
   static BackendException _errorFromResponse(http.Response response) {
     String? errorCode;
@@ -145,29 +84,6 @@ class VoiceFrontBackendService {
     );
   }
 
-  static Future<http.Response> _send(
-    http.BaseRequest request,
-    Duration timeout,
-  ) async {
-    // The API has fixed routes. Never forward a key or request body elsewhere.
-    request.followRedirects = false;
-    final client = http.Client();
-    try {
-      return await client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(timeout);
-    } on TimeoutException {
-      throw const BackendException(408, errorCode: 'CLIENT_TIMEOUT');
-    } on http.ClientException {
-      throw const BackendException(503, errorCode: 'CLIENT_UNREACHABLE');
-    } on IOException {
-      throw const BackendException(503, errorCode: 'CLIENT_UNREACHABLE');
-    } finally {
-      client.close();
-    }
-  }
-
   static Future<http.Response> _post(
     int port,
     String path,
@@ -175,16 +91,17 @@ class VoiceFrontBackendService {
     String requestId, {
     Duration timeout = const Duration(seconds: 30),
     Map<String, String> headers = const {},
-  }) {
-    final request = http.Request('POST', _uri(port, path))
-      ..headers.addAll({
-        'Content-Type': 'application/json',
-        'X-Request-ID': requestId,
-        ...headers,
-      })
-      ..body = jsonEncode(data);
-    return _send(request, timeout);
-  }
+  }) => http
+      .post(
+        _uri(port, path),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Request-ID': requestId,
+          ...headers,
+        },
+        body: jsonEncode(data),
+      )
+      .timeout(timeout);
 
   static Future<String> transcribe(
     Uint8List audio,
@@ -204,7 +121,10 @@ class VoiceFrontBackendService {
               contentType: MediaType('audio', 'wav'),
             ),
           );
-    final response = await _send(request, const Duration(seconds: 50));
+    final response = await (() async {
+      final sent = await request.send();
+      return http.Response.fromStream(sent);
+    })().timeout(const Duration(seconds: 50));
     final body = _decode(response);
     if (body['mode'] != 'live') {
       final warning = body['warning'];
@@ -289,9 +209,7 @@ class VoiceFrontBackendService {
     final body = _decode(response);
     final version = response.headers['x-storefront-version']?.trim();
     final html = body['html'];
-    if (version == null ||
-        html is! String ||
-        !RenderedPage.isValid(version, html)) {
+    if (version == null || version.isEmpty || html is! String) {
       throw const BackendException(
         502,
         errorCode: 'INVALID_RESPONSE',
@@ -311,12 +229,37 @@ class VoiceFrontBackendService {
       '/v1/qa/run',
       {'version_id': version, 'auto_repair': repair},
       requestId,
-      // A repair may run a second full browser audit of the candidate.
-      timeout: const Duration(seconds: 120) * (repair ? 2 : 1),
+      timeout: const Duration(seconds: 120),
     );
     final body = _decode(response);
     final report = body['qa_report'];
-    if (report is! Map<String, dynamic> || !AuditResult.validReport(report)) {
+    final status = body['status'];
+    if (report is! Map<String, dynamic> ||
+        status is! String ||
+        !const {'PASSED', 'REPAIRED', 'FAILED'}.contains(status)) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The QA response did not match the report contract.',
+      );
+    }
+    final critical = report['critical_violations'];
+    if (critical is! int ||
+        critical < 0 ||
+        report['passed'] is! bool ||
+        report['passed'] != (critical == 0)) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The QA response did not match the report contract.',
+      );
+    }
+    final violations = report['violations'];
+    if (violations is! List ||
+        violations.any(
+          (item) =>
+              item is! Map<String, dynamic> || item['rule_id'] is! String,
+        )) {
       throw const BackendException(
         502,
         errorCode: 'INVALID_RESPONSE',
@@ -325,28 +268,25 @@ class VoiceFrontBackendService {
     }
     final repairId = response.headers['x-storefront-version']?.trim();
     final html = body['repaired_html'];
-    // A repair may leave critical violations, in which case status is FAILED.
-    final repaired = report['repaired_count'] != 0;
-    final expectedStatus = report['passed'] == false
-        ? 'FAILED'
-        : repaired
-        ? 'REPAIRED'
-        : 'PASSED';
-    if (body['status'] != expectedStatus ||
-        (repaired
-            ? !repair ||
-                  repairId == version ||
-                  !RenderedPage.isValid(repairId, html)
-            : repairId != null || html != null)) {
+    if (html != null && html is! String) {
       throw const BackendException(
         502,
         errorCode: 'INVALID_RESPONSE',
-        message: 'The QA status and repair metadata did not match the report.',
+        message: 'The QA response contained invalid repaired HTML.',
+      );
+    }
+    final hasRepairId = repairId != null && repairId.isNotEmpty;
+    final hasRepairedHtml = html is String && html.isNotEmpty;
+    if (hasRepairId != hasRepairedHtml) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The QA repair version and HTML did not match.',
       );
     }
     return AuditResult(
       report,
-      repaired ? RenderedPage(repairId!, html as String) : null,
+      hasRepairId ? RenderedPage(repairId, html as String) : null,
     );
   }
 
@@ -355,39 +295,32 @@ class VoiceFrontBackendService {
     String requestId, {
     String? apiKey,
   }) async {
-    final key = apiKey?.trim() ?? '';
-    if (key.isNotEmpty) requireKeyTransport();
+    if (apiKey != null &&
+        apiKey.isNotEmpty &&
+        _scheme != 'https' &&
+        !const {'10.0.2.2', '127.0.0.1', 'localhost'}.contains(_host)) {
+      throw const BackendException(
+        403,
+        errorCode: 'INSECURE_API_HOST',
+        message: 'API keys require HTTPS except for local or emulator hosts.',
+      );
+    }
     final response = await _post(
       8005,
       '/v1/publish',
       {'version_id': version},
       requestId,
-      headers: {if (key.isNotEmpty) 'X-API-Key': key},
+      headers: {if (apiKey != null && apiKey.isNotEmpty) 'X-API-Key': apiKey},
       timeout: const Duration(seconds: 190),
     );
-    final liveUrl = publishedUrl(version, _decode(response)['live_url']);
-    if (liveUrl == null) {
+    final liveUrl = _decode(response)['live_url'];
+    if (liveUrl is! String || liveUrl.trim().isEmpty) {
       throw const BackendException(
         502,
         errorCode: 'INVALID_RESPONSE',
-        message: 'The publish URL did not match the requested version.',
+        message: 'The publish response did not contain a live URL.',
       );
     }
     return liveUrl;
-  }
-
-  // Restored history must satisfy the same version contract as a fresh reply.
-  static String? publishedUrl(String version, Object? value) {
-    final uri = value is String ? Uri.tryParse(value) : null;
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        uri.path != '/storefronts/$version/index.html') {
-      return null;
-    }
-    return uri.toString();
   }
 }

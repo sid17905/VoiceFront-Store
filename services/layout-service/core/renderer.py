@@ -476,33 +476,6 @@ def render(
         return fallback.render(**template_ctx)
 
 
-def _component_fields(section: str, source: str, ctx: dict[str, Any]) -> str:
-    """Adapt the read-only library's markup before binding merchant values."""
-    catalog = "services" if ctx["category"] == "services" else "products"
-    if section == "nav":
-        source = source.replace('href="#products"', f'href="#{catalog}"')
-        for target, field in ((catalog, "products"), ("hours", "hours"), ("contact", "has_contact")):
-            if not ctx[field]:
-                source = re.sub(rf'<a href="#{target}">[^<]*</a>', "", source)
-    elif section == "product_grid":
-        # Both legacy grid formats hard-code rupees. One rounds to integers,
-        # the other hides zero prices. Use the same formatter as the templates.
-        source = source.replace('id="products"', f'id="{catalog}"')
-        source = source.replace('{% if product.price %}', '{% if product.price_display %}')
-        source = source.replace('₹{{ "%.0f" | format(product.price) }}', '{{ product.price_display }}')
-        source = source.replace('₹{{ product.price }}', '{{ product.price_display }}')
-    elif section == "contact":
-        source = source.replace("{{ location.raw_text }}", "{{ location_display }}")
-        if '<div class="hours">' in source:
-            source = source.replace('<div class="hours">', '<div class="hours" id="hours">', 1)
-        elif ctx["hours"] and 'id="hours"' not in source:
-            source += (
-                '<section id="hours"><h2>{{ labels.hours }}</h2><ul>'
-                '{% for line in hours %}<li>{{ line }}</li>{% endfor %}</ul></section>'
-            )
-    return source
-
-
 def render_components(
     spec: dict[str, Any],
     palette: Palette,
@@ -538,7 +511,7 @@ def render_components(
     for section in section_order:
         variant = components[section]
         html_source = _localize_component_template(
-            _component_fields(section, variant.get("html", ""), ctx),
+            variant.get("html", ""),
             ctx["labels"],
             ctx["category"],
             locale,
@@ -547,14 +520,10 @@ def render_components(
         css = sandbox.from_string(variant.get("css", "")).render(**ctx)
         sections.append(f"<style>{css}</style>{body}" if css else body)
 
-    description_meta = (
-        f'<meta name="description" content="{escape(ctx["description"])}">'
-        if ctx["description"] else ""
-    )
     page = (
         f"<!DOCTYPE html><html lang=\"{ctx['locale']}\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-        f"{description_meta}<title>{escape(ctx['shop_name'])}</title>{ctx['json_ld']}</head><body><main>"
+        f"<title>{escape(ctx['shop_name'])}</title>{ctx['json_ld']}</head><body><main>"
         + "".join(sections)
         + "</main></body></html>"
     )
