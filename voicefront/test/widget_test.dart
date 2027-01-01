@@ -115,6 +115,7 @@ void main() {
   });
 
   group('Draft editor', _draftTests);
+  group('Recorder', _recorderTests);
   group('Storefront versions', _versionTests);
   group('Client requests', _requestTests);
 }
@@ -139,6 +140,211 @@ void _expectNotice(WidgetTester tester, String text) {
   expect(
     tester.getSemantics(find.text(text)),
     isSemantics(label: text, isLiveRegion: true),
+  );
+}
+
+void _recorderTests() {
+  const channel = MethodChannel('voicefront/recorder');
+  final android = TargetPlatformVariant.only(TargetPlatform.android);
+  final start = find.byTooltip('Record audio');
+  final stop = find.byTooltip('Stop recording');
+  final field = find.byType(TextField);
+
+  void recorder(
+    WidgetTester tester,
+    Future<Object?> Function(MethodCall) handler,
+  ) {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, handler);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+
+  testWidgets('non-Android targets keep text entry without calling the mic', (
+    tester,
+  ) async {
+    var calls = 0;
+    recorder(tester, (_) async {
+      calls++;
+      return null;
+    });
+    await _openChat(tester, _Workspace());
+    await tester.enterText(field, 'Tea shop');
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    _expectNotice(
+      tester,
+      const VoiceFrontCopy('en').text('recordingUnsupported'),
+    );
+    expect(calls, 0);
+    expect(find.text('Tea shop'), findsOneWidget);
+    expect(tester.widget<TextField>(field).enabled, isTrue);
+  }, variant: TargetPlatformVariant.all(excluding: {TargetPlatform.android}));
+
+  for (final pending in [false, true]) {
+    testWidgets('backgrounding discards audio (permission pending: $pending)', (
+      tester,
+    ) async {
+      final permission = Completer<void>();
+      final calls = <String>[];
+      var uploads = 0;
+      recorder(tester, (call) async {
+        calls.add(call.method);
+        if (call.method == 'stop') return Uint8List(46);
+        if (pending) await permission.future;
+        return null;
+      });
+      await http.runWithClient(
+        () async {
+          await _openChat(tester, _Workspace());
+          await tester.enterText(field, 'Tea shop');
+          await tester.tap(start);
+          await tester.pump();
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          await tester.pump();
+          expect(calls, ['start']);
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.hidden,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.paused,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.hidden,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          permission.complete();
+          await tester.pumpAndSettle();
+          expect(stop, findsNothing);
+          expect(tester.widget<TextField>(field).enabled, isTrue);
+          expect(find.text('Tea shop'), findsOneWidget);
+          _expectNotice(
+            tester,
+            'Recording interrupted. Try again or type instead.',
+          );
+          await tester.pump(const Duration(seconds: 31));
+        },
+        () => MockClient((_) async {
+          uploads++;
+          return _json({}, status: 503);
+        }),
+      );
+      expect(calls, ['start', 'stop']);
+      expect(uploads, 0);
+    }, variant: android);
+  }
+
+  testWidgets('auto-stop appends one transcript and waits for review', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    final requests = <String>[];
+    recorder(tester, (call) async {
+      calls.add(call.method);
+      return call.method == 'stop' ? Uint8List(46) : null;
+    });
+    await http.runWithClient(
+      () async {
+        await _openChat(tester, _Workspace());
+        await tester.enterText(field, 'Tea shop');
+        await tester.tap(start);
+        await tester.pumpAndSettle();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump(const Duration(seconds: 29));
+        expect(stop, findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+      },
+      () => MockClient((request) async {
+        requests.add(request.url.path);
+        return _json({'mode': 'live', 'transcript': ' in Pune '});
+      }),
+    );
+    expect(calls, ['start', 'stop']);
+    expect(requests, ['/v1/asr/transcribe']);
+    expect(find.text('Tea shop in Pune'), findsOneWidget);
+    _expectNotice(tester, 'Review the transcript before sending.');
+    expect(tester.widget<TextField>(field).enabled, isTrue);
+  }, variant: android);
+
+  testWidgets(
+    'a transcript that exceeds the limit keeps the typed brief intact',
+    (tester) async {
+      recorder(
+        tester,
+        (call) async => call.method == 'stop' ? Uint8List(46) : null,
+      );
+      final brief = 'a' * 3999;
+      await http.runWithClient(
+        () async {
+          await _openChat(tester, _Workspace());
+          await tester.enterText(field, brief);
+          await tester.tap(start);
+          await tester.pumpAndSettle();
+          await tester.tap(stop);
+          await tester.pumpAndSettle();
+        },
+        () => MockClient(
+          (_) async => _json({'mode': 'live', 'transcript': 'tea'}),
+        ),
+      );
+      _expectNotice(tester, const VoiceFrontCopy('en').text('tooLarge'));
+      expect(tester.widget<TextField>(field).controller!.text, brief);
+    },
+    variant: android,
+  );
+
+  testWidgets(
+    'empty recording and ASR outage leave the brief editable for retry',
+    (tester) async {
+      var stops = 0;
+      var uploads = 0;
+      recorder(tester, (call) async {
+        if (call.method == 'start') return null;
+        return Uint8List(++stops == 1 ? 44 : 46);
+      });
+      await http.runWithClient(
+        () async {
+          await _openChat(tester, _Workspace());
+          await tester.enterText(field, 'Tea shop');
+          for (final label in [
+            'recordingEmpty',
+            'asrUnavailable',
+            'transcript',
+          ]) {
+            await tester.tap(start);
+            await tester.pumpAndSettle();
+            await tester.tap(stop);
+            await tester.pumpAndSettle();
+            _expectNotice(tester, const VoiceFrontCopy('en').text(label));
+            expect(tester.widget<TextField>(field).enabled, isTrue);
+            expect(
+              find.text(
+                label == 'transcript' ? 'Tea shop open daily' : 'Tea shop',
+              ),
+              findsOneWidget,
+            );
+          }
+        },
+        () => MockClient((_) async {
+          if (++uploads == 1) return _json({}, status: 503);
+          return _json({'mode': 'live', 'transcript': 'open daily'});
+        }),
+      );
+      expect(uploads, 2);
+    },
+    variant: android,
   );
 }
 

@@ -31,8 +31,9 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   static const _recorder = MethodChannel('voicefront/recorder');
+  static const _briefLimit = 4000;
   final _input = TextEditingController();
   late final _storage = widget.storage ?? DraftStore();
   final _versions = <StorefrontVersion>[];
@@ -46,6 +47,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _requestId;
   Timer? _recordingTimer;
   bool _recording = false;
+  bool _startInterrupted = false;
   bool _ready = false;
   bool _storageError = false;
 
@@ -60,11 +62,31 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // A permission prompt makes the app inactive. Android onStop actually
+    // discards the recording, so cancel the timer only when backgrounded.
+    if (state != AppLifecycleState.paused &&
+        state != AppLifecycleState.detached) {
+      return;
+    }
+    if (!_recording && _busy != 'record') return;
+    _recordingTimer?.cancel();
+    if (_recording) _recorder.invokeMethod<void>('stop').ignore();
+    setState(() {
+      _startInterrupted = _busy == 'record';
+      _recording = false;
+      _notice = 'recordingInterrupted';
+    });
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _recordingTimer?.cancel();
     if (_recording) _recorder.invokeMethod<void>('stop').ignore();
     _input.dispose();
@@ -180,18 +202,21 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     setState(() {
       _busy = 'record';
+      _startInterrupted = false;
       _notice = null;
     });
     try {
       await _recorder.invokeMethod<void>('start');
-      if (!mounted) {
+      if (!mounted || _startInterrupted) {
         _recorder.invokeMethod<void>('stop').ignore();
         return;
       }
       setState(() => _recording = true);
       _recordingTimer = Timer(const Duration(seconds: 30), _finishRecording);
     } catch (error) {
-      if (mounted) setState(() => _notice = _recordingNotice(error));
+      if (mounted && !_startInterrupted) {
+        setState(() => _notice = _recordingNotice(error));
+      }
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -208,6 +233,8 @@ class _ChatScreenState extends State<ChatScreen> {
           return 'recordingBusy';
         case 'empty':
           return 'recordingEmpty';
+        case 'interrupted':
+          return 'recordingInterrupted';
         case 'audio':
         case 'no_recording':
           return 'recordingUnavailable';
@@ -269,6 +296,7 @@ class _ChatScreenState extends State<ChatScreen> {
     });
     try {
       final bytes = await _recorder.invokeMethod<Uint8List>('stop');
+      if (!mounted) return;
       if (bytes == null || bytes.length <= 44) {
         throw PlatformException(
           code: 'empty',
@@ -281,7 +309,17 @@ class _ChatScreenState extends State<ChatScreen> {
         _newRequestId(),
       );
       if (!mounted) return;
-      _input.text = transcript;
+      final brief = _input.text;
+      final gap = brief.isEmpty || brief.trimRight() != brief ? '' : ' ';
+      final combined = '$brief$gap${transcript.trim()}';
+      if (combined.runes.length > _briefLimit) {
+        setState(() => _notice = 'tooLarge');
+        return;
+      }
+      _input.value = TextEditingValue(
+        text: combined,
+        selection: TextSelection.collapsed(offset: combined.length),
+      );
       setState(() => _notice = 'transcript');
     } catch (error) {
       if (mounted) setState(() => _notice = _transcriptionNotice(error));
@@ -684,7 +722,7 @@ class _ChatScreenState extends State<ChatScreen> {
             enabled: !locked,
             minLines: 1,
             maxLines: 4,
-            maxLength: 4000,
+            maxLength: _briefLimit,
             decoration: InputDecoration(
               labelText: copy.text('description'),
               counterText: '',

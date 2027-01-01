@@ -179,6 +179,8 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2027-01-01 | Dhiren | Evidence | `DHI-08` / 2027-01-01 | IN PROGRESS | COMPLETED | F1 green, 43 Flutter tests and 51 layout tests passed. Six configuration overrides passed. Errors use localized messages, keys require HTTPS outside local development, and Maps remains deferred. |
 | 2027-01-01 | Dhiren | Status | `DHI-09` / 2027-01-02 | NOT STARTED | IN PROGRESS | Began the accessibility review on `15cadb5` with DHI-06 and DHI-07 complete. G2 passed and the baseline Flutter suite passed 43 tests. |
 | 2027-01-01 | Dhiren | Evidence | `DHI-09` / 2027-01-02 | IN PROGRESS | COMPLETED | F1 green and 59 Flutter tests passed. Added 16 accessibility cases and checked three locales in Chrome with mock HTTP. The January 2 sheet records the measured targets, focus order, validation and device limits. |
+| 2027-01-01 | Dhiren | Status | `DHI-10` / 2027-01-04 | NOT STARTED | IN PROGRESS | Merged `origin/main` (`cb2ebfa`) into local `Dhiren` at `38a8532`. Checking Android recorder behavior, platform limits and Flutter regression after DHI-05, DHI-07 and SID-10. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-10` / 2027-01-04 | IN PROGRESS | COMPLETED | F1 green, 69 Flutter tests passed and web built. Fixed interrupted recording and transcript overwrite. Chrome preserved typed text with no audio request. Android-only recording remains unverified on hardware under B-018. See the January 4 sheet. |
 
 ## Change Entry Template
 
