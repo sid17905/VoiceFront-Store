@@ -38,7 +38,7 @@ class _DraftScreenState extends State<DraftScreen> {
     'pharmacy',
     'services',
   ];
-  final _form = GlobalKey<FormState>();
+  bool _showErrors = false;
   late final Map<String, dynamic> _spec;
   late final List<Map<String, dynamic>> _products;
   late final Map<String, dynamic> _location;
@@ -59,12 +59,31 @@ class _DraftScreenState extends State<DraftScreen> {
     _locale = languages.containsKey(widget.locale) ? widget.locale : 'en';
   }
 
+  String _itemLabel(int index) => '${copy.text('item')} ${index + 1}';
+
+  // ListView disposes off-screen fields, so validate the complete draft.
+  String? get _validationError {
+    if ((_spec['shop_name'] as String? ?? '').trim().isEmpty) {
+      return copy.text('nameRequired');
+    }
+    if (!categories.contains(_spec['category'])) {
+      return copy.text('categoryRequired');
+    }
+    final unnamed = _products.indexWhere(
+      (item) => (item['name'] as String? ?? '').trim().isEmpty,
+    );
+    if (unnamed != -1) {
+      return '${_itemLabel(unnamed)} · ${copy.text('itemNameRequired')}';
+    }
+    return null;
+  }
+
   void _submit(bool generate) {
-    if (generate && !_form.currentState!.validate()) return;
-    final products = _products
-        .where((item) => (item['name'] as String? ?? '').trim().isNotEmpty)
-        .toList();
-    _spec['products'] = products;
+    if (generate && _validationError != null) {
+      setState(() => _showErrors = true);
+      return;
+    }
+    _spec['products'] = _products;
     _spec['hours'] = _hours
         .split('\n')
         .map((line) => line.trim())
@@ -79,34 +98,49 @@ class _DraftScreenState extends State<DraftScreen> {
     String label,
     Object? value,
     ValueChanged<String> onChanged, {
-    bool required = false,
     int maxLines = 1,
     TextInputType? keyboard,
-    Key? key,
   }) => TextFormField(
-    key: key,
+    key: ValueKey(label),
     initialValue: value?.toString() ?? '',
     maxLines: maxLines,
     keyboardType: keyboard,
     decoration: InputDecoration(labelText: copy.text(label)),
-    onChanged: (value) => onChanged(value.trim()),
-    validator: required
-        ? (value) =>
-              value == null || value.trim().isEmpty ? copy.text(label) : null
-        : null,
+    onChanged: (value) {
+      onChanged(value.trim());
+      if (_showErrors && (label == 'shop_name' || label == 'product')) {
+        setState(() {});
+      }
+    },
   );
 
   String _issueLabel(String issue) {
-    if (issue.contains('.price')) return copy.text('price');
-    final field = issue.split('.').first;
-    return switch (field) {
+    final fields = issue.replaceAll('[', '.').replaceAll(']', '').split('.');
+    if (fields.first == 'products' && fields.length > 1) {
+      final index = int.tryParse(fields[1]);
+      final label = switch (fields.last) {
+        'price' || 'currency' || 'description' => copy.text(fields.last),
+        _ => copy.text('product'),
+      };
+      return index == null ? label : '${_itemLabel(index)} · $label';
+    }
+    return switch (fields.last) {
       'shop_name' ||
       'category' ||
       'description' ||
       'products' ||
       'hours' ||
       'location' ||
-      'contact' => copy.text(field),
+      'city' ||
+      'state' ||
+      'pincode' ||
+      'phone' ||
+      'whatsapp' ||
+      'email' ||
+      'instagram' ||
+      'contact' => copy.text(fields.last),
+      'address' => copy.text('location'),
+      'llm' => copy.text('fallback'),
       _ => copy.text('review'),
     };
   }
@@ -121,11 +155,13 @@ class _DraftScreenState extends State<DraftScreen> {
   Widget build(BuildContext context) {
     final category = categories.contains(_spec['category'])
         ? _spec['category'] as String
-        : 'services';
+        : null;
+    final error = _showErrors ? _validationError : null;
     return Scaffold(
       appBar: AppBar(title: Text(copy.text('review'))),
-      body: Form(
-        key: _form,
+      body: SafeArea(
+        top: false,
+        bottom: false,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -137,7 +173,6 @@ class _DraftScreenState extends State<DraftScreen> {
               'shop_name',
               _spec['shop_name'],
               (value) => _spec['shop_name'] = value,
-              required: true,
             ),
             _field(
               'description',
@@ -176,7 +211,7 @@ class _DraftScreenState extends State<DraftScreen> {
               copy.text('products'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            for (final item in _products)
+            for (final (index, item) in _products.indexed)
               Card(
                 key: ObjectKey(item),
                 child: Padding(
@@ -185,6 +220,7 @@ class _DraftScreenState extends State<DraftScreen> {
                     children: [
                       Row(
                         children: [
+                          Text('${index + 1}. '),
                           Expanded(
                             child: _field(
                               'product',
@@ -208,9 +244,12 @@ class _DraftScreenState extends State<DraftScreen> {
                               item['price'],
                               (value) {
                                 final normalized = _number(value);
+                                final number = num.tryParse(normalized);
                                 item['price'] = value.isEmpty
                                     ? null
-                                    : num.tryParse(normalized) ?? value;
+                                    : number != null && number.isFinite
+                                    ? number
+                                    : value;
                               },
                               keyboard: const TextInputType.numberWithOptions(
                                 decimal: true,
@@ -257,7 +296,22 @@ class _DraftScreenState extends State<DraftScreen> {
                     ? TextInputType.phone
                     : null,
               ),
-            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (error != null)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
             Wrap(
               spacing: 8,
               runSpacing: 8,

@@ -21,9 +21,11 @@ class ChatScreen extends StatefulWidget {
     super.key,
     required this.locale,
     required this.onLocaleChanged,
+    this.storage,
   });
   final String locale;
   final ValueChanged<String> onLocaleChanged;
+  final DraftStore? storage;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -32,7 +34,7 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   static const _recorder = MethodChannel('voicefront/recorder');
   final _input = TextEditingController();
-  final _storage = DraftStore();
+  late final _storage = widget.storage ?? DraftStore();
   final _versions = <StorefrontVersion>[];
   final _messages = <(bool, String)>[];
   Map<String, dynamic>? _draft;
@@ -128,7 +130,12 @@ class _ChatScreenState extends State<ChatScreen> {
         _draft = spec;
         _requestId = requestId;
         _issues = invalid.map((issue) => issue['field'] as String).toList();
-        if (_issues.contains('shop_name')) _draft!['shop_name'] = '';
+        // A fallback placeholder needs a real name. Keep a proposed name
+        // when extraction only asked the merchant to confirm it.
+        if (_issues.contains('shop_name') &&
+            const {'Storefront', 'Retail Store'}.contains(spec['shop_name'])) {
+          spec['shop_name'] = '';
+        }
         _pageLanguage = widget.locale;
         _input.clear();
       });
@@ -247,7 +254,7 @@ class _ChatScreenState extends State<ChatScreen> {
     setState(() {
       _draft = result.spec;
       _pageLanguage = result.locale;
-      _issues = [];
+      _issues = result.generate ? [] : issues;
     });
     await _save();
     if (mounted && result.generate) await _render();

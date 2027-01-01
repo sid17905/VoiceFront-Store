@@ -151,6 +151,14 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-31 | Sarvesh | Status / Evidence | `SAR-12` / 2027-01-06 / Sarvesh | `NOT STARTED` | `COMPLETED` | Final QA `39`, publish `35`, failure propagation `8`, browser `2`, security `89 passed, 1 skipped`, schema drift PASS, and diff check PASS; failed QA cannot publish and repair/SQLite reuse remain intact. Overall release remains PARTIAL pending live/environment blockers. Evidence in `TRACKING/SAR-12_FINAL_QA_PUBLISH_RELEASE_EVIDENCE.md`. |
 | 2026-12-31 | Sarvesh | Blocker | `B-016`, `SAR-09`, `SAR-11`, `SAR-12` | Not recorded | OPEN environment limitation | `terraform` and `aws` CLIs are absent on this host (`terraform: not found`, `aws: not found`); `fmt`/`validate`/`plan` could not run. Recorded in `BLOCKER_LOG.md`; no agent apply occurred. |
 
+## Dhiren — 2027-01-01
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2027-01-01 | Dhiren | Integration | Local `Dhiren` branch | `9ea202d` | `f0efa0e` | Merged `origin/main` at `1690391`. Both tracker conflicts resolved with all Dhiren entries preserved. The merged tree matched main. |
+| 2027-01-01 | Dhiren | Status | `DHI-06` / 2026-12-30 | NOT STARTED | IN PROGRESS | Baseline G2 and F1 green. All 17 Flutter tests passed. Using the frozen extraction contract while AAY-03 and AAY-06 remain open. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-06` / 2026-12-30 | IN PROGRESS | COMPLETED | Draft validation checks off-screen fields and keeps incomplete rows on save. Five new widget tests passed. F1 reported no issues and all 22 Flutter tests passed. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |

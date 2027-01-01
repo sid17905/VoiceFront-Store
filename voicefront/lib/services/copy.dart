@@ -99,6 +99,22 @@ class VoiceFrontCopy {
       'ऑफलाइन मसुद्यातील माहिती तपासा.',
     ],
     'shop_name': ['Shop name', 'दुकान का नाम', 'दुकानाचे नाव'],
+    'nameRequired': [
+      'Enter a shop name.',
+      'दुकान का नाम लिखें।',
+      'दुकानाचे नाव लिहा.',
+    ],
+    'categoryRequired': [
+      'Choose a category.',
+      'श्रेणी चुनें।',
+      'श्रेणी निवडा.',
+    ],
+    'item': ['Item', 'वस्तु', 'वस्तू'],
+    'itemNameRequired': [
+      'Enter a name or remove this item.',
+      'नाम लिखें या यह वस्तु हटाएँ।',
+      'नाव लिहा किंवा ही वस्तू काढा.',
+    ],
     'description': ['Description', 'विवरण', 'वर्णन'],
     'category': ['Category', 'श्रेणी', 'श्रेणी'],
     'food': ['Food', 'खाद्य पदार्थ', 'खाद्यपदार्थ'],
