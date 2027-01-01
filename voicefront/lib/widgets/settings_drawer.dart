@@ -26,7 +26,7 @@ class VoiceFrontDrawer extends StatelessWidget {
               title: Text(version.spec['shop_name'] as String),
               subtitle: Text(
                 version.url == null
-                    ? version.id.substring(0, 8)
+                    ? version.id.characters.take(8).toString()
                     : copy.text('published'),
               ),
               onTap: () => onOpen(version),

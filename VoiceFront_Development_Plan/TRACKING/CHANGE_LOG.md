@@ -166,6 +166,26 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-31 | Aayush | Status / Evidence | `AAY-11` (2027-01-05, Aayush) | `NOT STARTED` | `COMPLETED` | Resolved carried category/timeout/size-cap defects; updated results and architecture service notes; all Aayush suites pass. |
 | 2026-12-31 | Aayush | Status / Evidence | `AAY-12` (2027-01-06, Aayush) | `NOT STARTED` | `COMPLETED` | Final regression: ASR 36 passed, 1 warning in 1.27s; NLP 17 passed, 1 warning in 1.15s; voice 9 passed, 1 warning in 2.02s; gold thresholds pass; live rehearsal blocked B-005/B-017; no unverified live claim. |
 
+## Dhiren — 2027-01-01
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2027-01-01 | Dhiren | Integration | Local `Dhiren` branch | `9ea202d` | `f0efa0e` | Merged `origin/main` at `1690391`. Both tracker conflicts resolved with all Dhiren entries preserved. The merged tree matched main. |
+| 2027-01-01 | Dhiren | Status | `DHI-06` / 2026-12-30 | NOT STARTED | IN PROGRESS | Baseline G2 and F1 green. All 17 Flutter tests passed. Using the frozen extraction contract while AAY-03 and AAY-06 remain open. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-06` / 2026-12-30 | IN PROGRESS | COMPLETED | Draft validation checks off-screen fields and keeps incomplete rows on save. Five new widget tests passed. F1 reported no issues and all 22 Flutter tests passed. |
+| 2027-01-01 | Dhiren | Status | `DHI-07` / 2026-12-31 | NOT STARTED | IN PROGRESS | Checking version-specific QA results, local files and preview navigation after DHI-06 passed. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-07` / 2026-12-31 | IN PROGRESS | COMPLETED | F1 green and 33 Flutter tests passed. Tests verified separate repair reports, the publish gate, preview navigation and Windows workspace recovery after a write failure. |
+| 2027-01-01 | Dhiren | Status | `DHI-08` / 2027-01-01 | NOT STARTED | IN PROGRESS | Reviewing client defaults, timeouts, safe errors, the operator key and the existing Maps deferral after DHI-07 passed. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-08` / 2027-01-01 | IN PROGRESS | COMPLETED | F1 green, 43 Flutter tests and 51 layout tests passed. Six configuration overrides passed. Errors use localized messages, keys require HTTPS outside local development, and Maps remains deferred. |
+| 2027-01-01 | Dhiren | Status | `DHI-09` / 2027-01-02 | NOT STARTED | IN PROGRESS | Began the accessibility review on `15cadb5` with DHI-06 and DHI-07 complete. G2 passed and the baseline Flutter suite passed 43 tests. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-09` / 2027-01-02 | IN PROGRESS | COMPLETED | F1 green and 59 Flutter tests passed. Added 16 accessibility cases and checked three locales in Chrome with mock HTTP. The January 2 sheet records the measured targets, focus order, validation and device limits. |
+| 2027-01-01 | Dhiren | Status | `DHI-10` / 2027-01-04 | NOT STARTED | IN PROGRESS | Merged `origin/main` (`cb2ebfa`) into local `Dhiren` at `38a8532`. Checking Android recorder behavior, platform limits and Flutter regression after DHI-05, DHI-07 and SID-10. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-10` / 2027-01-04 | IN PROGRESS | COMPLETED | F1 green, 69 Flutter tests passed and web built. Fixed interrupted recording and transcript overwrite. Chrome preserved typed text with no audio request. Android-only recording remains unverified on hardware under B-018. See the January 4 sheet. |
+| 2027-01-01 | Dhiren | Status | `DHI-11` / 2027-01-05 | NOT STARTED | IN PROGRESS | DHI-08 through DHI-10 passed the available checks at `6f324e6`. Reviewing saved drafts, version history, layout parity and downstream effects of the reported extraction errors. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-11` / 2027-01-05 | IN PROGRESS | COMPLETED | F1 and eight layout verifiers green. Flutter 73, root layout 49 and service layout 11 passed. Fixed warning retention, grouped price entry, workspace recovery, saved links, component prices, descriptions and anchors. See January 5 for upstream BUG-001 and BUG-002. |
+| 2027-01-01 | Dhiren | Status | `DHI-12` / 2027-01-06 | NOT STARTED | IN PROGRESS | Checking candidate `2e5bc40` after DHI-11, SID-11, AAY-11 and SAR-11. Running the final matrix and preparing a local current-backend rehearsal with Chrome, fallback NLP and stubbed AWS. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-12` / 2027-01-06 | IN PROGRESS | COMPLETED | 73 Flutter, 49 root layout and 11 service tests passed. F1, web build, 30-page matrix, L6 and versioned integration passed. Corrected the two extracted prices in Chrome. QA passed and all 6,516 bytes matched the stub upload. January 6 lists B-018, web limitations and upstream defects. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
