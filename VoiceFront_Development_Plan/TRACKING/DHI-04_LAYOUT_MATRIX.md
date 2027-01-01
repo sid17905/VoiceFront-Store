@@ -1,9 +1,9 @@
 # DHI-04 Layout Matrix and Component-Mode Decision
 
-**Date:** 2026-12-28  
-**Owner:** Dhiren  
-**Task:** `DHI-04` - Component-mode decision and full layout matrix  
-**Dependency:** `DHI-03` (completed)  
+**Date:** 2026-12-28
+**Owner:** Dhiren
+**Task:** `DHI-04` - Component-mode decision and full layout matrix
+**Dependency:** `DHI-03` (completed)
 **Status:** COMPLETED
 
 ## Scope

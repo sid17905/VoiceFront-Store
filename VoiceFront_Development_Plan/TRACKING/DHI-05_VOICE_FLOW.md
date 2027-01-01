@@ -1,8 +1,8 @@
 # DHI-05 Voice Flow and Unsupported-Platform Verification
 
-**Date:** 2026-12-29  
-**Owner:** Dhiren  
-**Task:** `DHI-05` - Android voice flow and unsupported-platform behavior  
+**Date:** 2026-12-29
+**Owner:** Dhiren
+**Task:** `DHI-05` - Android voice flow and unsupported-platform behavior
 **Status:** COMPLETED (Flutter analysis/tests passed; Android device build/run not available)
 
 ## Scope

@@ -274,19 +274,6 @@ def _chromium_launch_kwargs() -> dict[str, Any]:
     return {"channel": channel} if channel else {}
 
 
-def _chromium_launch_kwargs() -> dict[str, Any]:
-    """Return explicit Playwright launch options from the environment.
-
-    ``QA_CHROMIUM_CHANNEL=chrome`` selects an installed browser channel (for
-    example system Chrome) when Playwright's managed Chromium is unavailable.
-    An unset or blank value preserves Playwright's default managed-browser
-    behavior. Invalid channels are intentionally left for Playwright to reject
-    rather than silently falling back to another browser.
-    """
-    channel = os.getenv(CHROMIUM_CHANNEL_ENV, "").strip()
-    return {"channel": channel} if channel else {}
-
-
 def detect_violations(
     html_content: str,
     viewport_widths: list[int] | None = None,

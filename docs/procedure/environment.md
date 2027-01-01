@@ -1,72 +1,109 @@
-# VoiceStorefront — Environment Variables
+# VoiceFront Store Environment Reference
 
-Naming convention (per `common_references.md`): `{SERVICE}_{RESOURCE}`. Every service reads
-its own prefix only — a service should never read another service's env var directly; if it
-needs a value another service owns, that value comes over the wire in the API response, not
-through shared environment leakage.
+Updated 2026-12-31 (`SID-09`) to match the runtime code and
+`infra/docker/docker-compose.dev.yml`. Real `.env` files are git-ignored; never copy
+secret values into tracked documentation or examples.
 
-Each service ships an `.env.example` mirroring its section below. Real `.env` files are
-git-ignored; secrets in prod come from AWS Secrets Manager, not plain env files.
+## Global Service Settings
 
----
+| Variable | Default | Runtime behavior |
+|---|---|---|
+| `ENV` | `dev` | `production` disables `/docs` and makes protected routes fail closed if `INTERNAL_API_KEY` is unset or blank (`503 AUTH_NOT_CONFIGURED`). Other values behave as development. |
+| `LOG_LEVEL` | `INFO` | Root logger level (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,http://localhost:8080` | Comma-separated CORS allow-list. Do not use a wildcard in production. |
+| `GROQ_API_KEY` | empty | Shared Groq credential. Empty, `mock`, `placeholder`, and `your_groq_api_key_here` are treated as unconfigured. |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Shared chat/extraction model. |
+| `GROQ_REPAIR_MODEL` | `llama-3.1-8b-instant` | Optional repair-model override in the shared Groq client; current deterministic repair does not require an LLM call. |
+| `GROQ_ASR_MODEL` | `whisper-large-v3` | ASR transcription model. |
+| `INTERNAL_API_KEY` | empty | When set, `X-API-Key` is required for publish and scrape. Required in production. |
 
-## Global (read by every service via `packages/common-utils/config.py`)
-| Variable | Purpose | Dev value | Prod source |
-|---|---|---|---|
-| `ENV` | `development \| staging \| production` | `development` | CI/CD sets per environment |
-| `LOG_LEVEL` | `DEBUG \| INFO \| WARNING \| ERROR` | `DEBUG` | `INFO` |
-| `DATABASE_URL` | Postgres connection string | local docker-compose Postgres | RDS `db.t3.micro` endpoint |
-| `REDIS_URL` | Redis connection string (qa-service only, per `integration.md`) | local docker-compose Redis | Redis container on the same `t3.micro` — no ElastiCache |
-| `GROQ_API_KEY` | Shared inference credential — Whisper + Llama-3, per `inference_hosting_plan.md` | personal free-tier key per teammate during dev | one team-owned key for staging/pilot |
+## Artifact and Bundle Paths
 
-## asr-service
-| Variable | Purpose | Dev value | Prod |
-|---|---|---|---|
-| `ASR_GROQ_MODEL` | Which Groq-hosted Whisper model to call | `whisper-large-v3` | `whisper-large-v3` (or `whisper-large-v3-turbo` if speed matters more than the last bit of accuracy) |
-| `ASR_MAX_AUDIO_DURATION_SEC` | Reject uploads longer than this | `300` | `300` |
-| `ASR_ALLOWED_FORMATS` | Comma-separated | `wav,mp3,ogg` | same |
-| `ASR_SELF_HOSTED_FALLBACK` | `true \| false` — whether to fall back to local `faster-whisper` if Groq is unreachable/rate-limited | `false` (not installed locally by default) | `false` in normal operation; `true` only during the Month 5 self-hosted validation run (`deployment.md` §7) |
+| Variable | Default | Used by |
+|---|---|---|
+| `LAYOUT_BUNDLE_DIR` | `.voicefront/bundles/generated` | Layout writes immutable generated HTML; QA and publish read it. Compose uses `/app/runtime/generated`. |
+| `QA_REPAIRED_BUNDLE_DIR` | `.voicefront/bundles/repaired` | QA writes immutable repaired HTML; publish reads it. Compose uses `/app/runtime/repaired`. |
+| `QA_HISTORY_PATH` | `services/qa-service/qa_history.db` | Stdlib SQLite QA history and verified-patch reuse. Compose uses `/app/runtime/qa/history.db`. |
 
-## nlp-service
-| Variable | Purpose | Dev value | Prod |
-|---|---|---|---|
-| `NLP_NER_MODEL_PATH` | Fine-tuned IndicBERT weights (still local — small, CPU-friendly, not a Groq-hosted model) | local dir | S3-backed artifact |
-| `NLP_GROQ_MODEL` | Which Groq-hosted LLM to call for schema-fill | `llama-3.1-8b-instant` | `llama-3.3-70b-versatile` if quality needs outweigh the tighter free-tier limits on the bigger model |
-| `NLP_SCHEMA_RETRY_LIMIT` | Max re-prompt loops (see `Architect.md`) | `2` | `2` |
-| `NLP_GROQ_RATE_LIMIT_BACKOFF_SEC` | Wait-and-retry delay when Groq's per-minute limit is hit | `5` | `5` — see `testing.md` note on batching benchmark runs |
+## ASR (port 8001)
 
-## layout-service
-| Variable | Purpose | Dev value | Prod |
-|---|---|---|---|
-| `LAYOUT_TEMPLATE_DIR` | Path to Jinja2 templates | `./data/templates` | baked into container image |
-| `LAYOUT_CATEGORIES` | Comma-separated MVP categories | `food,apparel,electronics,pharmacy,services` | same |
+| Variable | Default | Runtime behavior |
+|---|---|---|
+| `ASR_MODE` | `live` | `live` calls Groq Whisper and fails closed with `503 ASR_UPSTREAM_UNAVAILABLE` when unavailable. `simulator` is explicit and returns `mode: simulator` plus a warning; the Flutter client rejects simulator output as live. |
+| `DEFAULT_ASR_LANGUAGE` | `hi` | Used only by the optional `core/multilingual_asr.py` stub; not used by the active live transcription path. |
 
-## qa-service
-| Variable | Purpose | Dev value | Prod |
-|---|---|---|---|
-| `QA_FAISS_INDEX_PATH` | Path to persisted FAISS index | local file | persisted on the `t3.micro`'s attached EBS volume (survives restarts) |
-| `QA_SIMILARITY_THRESHOLD` | Cosine similarity cutoff for repair match | `0.87` | `0.87` — do not tune casually, it's cited in the report |
-| `QA_GROQ_MODEL` | LLM used for the repair-engine's LLM-assisted fallback (per `Architect.md` L5) | `llama-3.1-8b-instant` | same |
-| `QA_MAX_REPAIR_LATENCY_MS` | Alert threshold, not a hard limit | `800` | `800` |
-| `QA_VIEWPORT_WIDTHS` | Comma-separated | `320,375,768,1024,1440` | same |
+Audio uploads must use a supported extension/MIME pair and audio magic bytes. Maximum
+size is 25 MB. Language hints are restricted to `en`, `hi`, and `mr`; locale tags such as
+`hi-IN` normalize to the base code.
 
-## publish-service
-| Variable | Purpose | Dev value | Prod |
-|---|---|---|---|
-| `PUBLISH_S3_BUCKET` | Target bucket for storefront bundles | `voicestorefront-dev` | `voicestorefront-prod` |
-| `PUBLISH_CLOUDFRONT_DIST_ID` | For invalidation calls | dev distribution | prod distribution |
-| `PUBLISH_AWS_REGION` | — | `ap-south-1` | `ap-south-1` |
+## NLP (port 8002)
 
-## apps/web
-| Variable | Purpose | Dev value | Prod |
-|---|---|---|---|
-| `NEXT_PUBLIC_API_BASE_URL` | Base URL the frontend proxies to | `http://localhost:8000` | internal gateway URL |
-| `NEXT_PUBLIC_MAPS_EMBED_KEY` | Google Maps embed key (client-safe, restricted by domain) | dev key | prod key, domain-restricted |
+NLP uses the shared `GROQ_API_KEY` and `GROQ_MODEL`. Without a usable key it returns an
+explicit deterministic fallback result; it does not fabricate a live-mode claim.
 
-## Secrets that must NEVER go in a plain `.env` even in dev
-`GROQ_API_KEY`, `Google Places API key` (server-side lookups in `schema_builder.py`), AWS access
-keys — use local AWS profile / instance role instead. If any of these show up hardcoded in a
-commit, treat it as a blocking issue before the mentor demo, not a cleanup task for later. For
-the shared staging/pilot `GROQ_API_KEY` specifically: one team member owns it, it lives in AWS
-Secrets Manager (or at minimum a non-committed `.env` on the staging box only), and it gets
-rotated if it's ever pasted into a chat, a shared doc, or a public repo by mistake.
+## Layout (port 8003)
+
+| Variable | Default | Runtime behavior |
+|---|---|---|
+| `LAYOUT_TEMPLATE_DIR` | empty | Empty/whitespace falls back to the repository templates directory. |
+| `LAYOUT_BUNDLE_DIR` | `.voicefront/bundles/generated` | Immutable generated HTML output. |
+| `LAYOUT_APPROVED_COMPONENTS` | `0` | `1` enables approved-component mode explicitly. The default stays monolithic because component-mode meta/section-anchor parity is incomplete. |
+| `INTERNAL_API_KEY` | empty | Protects `/v1/layout/scrape` when set; fail-closed in production. |
+
+The template directory is read-only at runtime. Do not write generated files into
+`data/constraint-rules/` or `data/component-library/`.
+
+## QA (port 8004)
+
+| Variable | Default | Runtime behavior |
+|---|---|---|
+| `LAYOUT_BUNDLE_DIR` | `.voicefront/bundles/generated` | Generated bundle input. |
+| `QA_REPAIRED_BUNDLE_DIR` | `.voicefront/bundles/repaired` | Repaired bundle output. |
+| `QA_HISTORY_PATH` | `services/qa-service/qa_history.db` | SQLite history/verified-patch store. |
+| `QA_CHROMIUM_CHANNEL` | unset | Optional Playwright channel name. Local proof uses `chrome` when the managed Chromium build is absent (`B-003`). |
+| `QA_AXE_CORE_PATH` | service-local `node_modules/axe-core/axe.min.js` | Optional explicit axe-core JS path. |
+| `GROQ_API_KEY` | empty | Present in the shared env contract; deterministic repair/reuse does not depend on a live model. |
+
+Viewport widths are fixed in code at `320, 375, 768, 1024, 1440`. QA history is
+optimization state only; it is not an application database.
+
+## Publish (port 8005)
+
+| Variable | Default | Runtime behavior |
+|---|---|---|
+| `QA_URL` | unset | Required base URL for the fresh server-side QA gate. Missing returns `503 PUBLISH_QA_UNAVAILABLE`. Compose uses `http://qa-service:8004`. |
+| `INTERNAL_API_KEY` | empty | Protects `/v1/publish` when set; production fails closed if unset/blank. |
+| `PUBLISH_DOMAIN` | empty | CloudFront hostname used in the published URL; validated before upload. |
+| `PUBLISH_S3_BUCKET` | empty | Target bucket. Bucket and distribution ID are required before upload. |
+| `PUBLISH_CLOUDFRONT_DIST_ID` | empty | Distribution to invalidate and poll. |
+| `PUBLISH_AWS_REGION` | `ap-south-1` | AWS region; validated before upload. |
+| `LAYOUT_BUNDLE_DIR` | `.voicefront/bundles/generated` | Generated bundle input. |
+| `QA_REPAIRED_BUNDLE_DIR` | `.voicefront/bundles/repaired` | Repaired bundle input. |
+
+AWS credentials come from the normal AWS credential chain (environment, profile, or
+instance role), never from tracked files. Live S3/CloudFront remains human-approved and
+stubbed in automated proofs (`B-006`).
+
+## Flutter Client
+
+Compile-time values supplied with `--dart-define`:
+
+| Define | Default | Behavior |
+|---|---|---|
+| `API_HOST` | `10.0.2.2` | Android emulator alias for the host. Use the deployed HTTPS host outside local/emulator testing. |
+| `API_SCHEME` | `http` | Publish refuses to attach a non-empty `X-API-Key` over non-HTTPS unless the host is `localhost`, `127.0.0.1`, or `10.0.2.2` (`403 INSECURE_API_HOST`). |
+
+The client normalizes language to `en`, `hi`, or `mr`. The operator key is kept only in
+memory for the session and is never written to `voicefront-workspace.json` or logs.
+
+## Deferred or Inactive Settings
+
+Legacy documents and some `.env.example` files still mention Postgres, Redis, FAISS,
+IndicBERT, Next.js, Google Maps, `QA_VIEWPORT_WIDTHS`, `QA_GROQ_MODEL`,
+`QA_FAISS_INDEX_PATH`, `QA_SIMILARITY_THRESHOLD`, and `DATABASE_URL`. These are not
+active runtime dependencies of the current release.
+
+- `DATABASE_URL` appears only in the unwired `packages/common_utils/database.py` placeholder.
+- `REDIS_URL`, `QA_FAISS_INDEX_PATH`, and `QA_SIMILARITY_THRESHOLD` are not read by any runtime service.
+- Current QA uses stdlib SQLite at `QA_HISTORY_PATH`, fixed viewports in code, and the shared Groq client.
+- Current client scope is Flutter; Next.js and Google Maps remain deferred.

@@ -296,9 +296,14 @@ class VoiceFrontBackendService {
     String? apiKey,
   }) async {
     if (apiKey != null &&
+        apiKey.isNotEmpty &&
         _scheme != 'https' &&
         !const {'10.0.2.2', '127.0.0.1', 'localhost'}.contains(_host)) {
-      throw const BackendException(403);
+      throw const BackendException(
+        403,
+        errorCode: 'INSECURE_API_HOST',
+        message: 'API keys require HTTPS except for local or emulator hosts.',
+      );
     }
     final response = await _post(
       8005,

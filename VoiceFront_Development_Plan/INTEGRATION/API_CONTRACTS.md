@@ -11,6 +11,7 @@ This file records the current public contracts. Fixed route paths and ports are 
 - Timestamps, when returned, are ISO 8601 UTC.
 - `version_id` must be 1-64 characters, start with an ASCII letter or digit, and contain only ASCII letters, digits, underscores, or hyphens (`common_utils.validators.safe_version_id`). Invalid identifiers return 400 (`QA_INVALID_REQUEST` or `PUBLISH_INVALID_REQUEST`) before filesystem/S3 access; non-string values return 422 `REQUEST_VALIDATION_ERROR`.
 - Operator-protected routes accept `X-API-Key` and fail closed in production when `INTERNAL_API_KEY` is unset.
+- The Flutter client preserves HTTP status, `error_code`, and `message` from error envelopes and maps malformed/missing JSON fields to `502 INVALID_RESPONSE`; it never treats a simulator ASR response as live.
 
 ## 1. ASR — `POST /v1/asr/transcribe`
 
@@ -21,6 +22,13 @@ This file records the current public contracts. Fixed route paths and ports are 
 | `audio_file` | Yes | Accepted audio formats; maximum 25 MB; MIME/extension and magic bytes validated |
 | `shop_id` | No | Accepted for client compatibility and ignored. It is not forwarded to transcription, echoed, or persisted; Flutter does not send it. Removal or persistence requires D-13 sign-off. |
 | `language` | No | Optional hint restricted to `en`, `hi`, and `mr`; locale tags such as `hi-IN` normalize to the base code. Unsupported hints return 400 `ASR_UNSUPPORTED_LANGUAGE`. |
+
+**Flutter request shape:** `VoiceFrontBackendService.transcribe()` posts `multipart/form-data`
+with field `audio_file`, filename `recording.wav`, MIME `audio/wav`, the normalized
+`language` field, and `X-Request-ID`; the client timeout is 50 seconds. The live server
+path waits up to 45 seconds for the upstream Groq call. The current client records WAV on
+Android and rejects simulator/non-live responses as `503 ASR_SIMULATOR_MODE` /
+`ASR_INVALID_RESPONSE`.
 
 **Success 200:**
 
@@ -53,6 +61,12 @@ This file records the current public contracts. Fixed route paths and ports are 
 | `shop_id` | No | Accepted for client compatibility and ignored; it is not used by extraction, echoed, or persisted. Flutter does not send it. Removal or persistence requires D-13 sign-off. |
 
 Exactly one of `prompt` or `transcript` must contain non-blank text. Missing, null, empty, or whitespace-only input returns 400 `EMPTY_PROMPT`; over 4000 characters returns 422 `PROMPT_TOO_LONG`; malformed request fields return 422 `REQUEST_VALIDATION_ERROR`.
+
+**Flutter flow:** after a live ASR transcript is returned, the client places it in the
+prompt input; `_send()` then calls `extractStorefront()` with JSON
+`{ prompt: <transcript>, language: en|hi|mr }` and `X-Request-ID`. The client does
+not send `transcript` or `shop_id`. Non-200 envelopes preserve their status/code/message;
+malformed `storefront_spec` or `invalid_fields` entries become `502 INVALID_RESPONSE`.
 
 **Success 200:**
 

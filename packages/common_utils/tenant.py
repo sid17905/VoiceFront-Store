@@ -1,8 +1,9 @@
-"""
-packages/common_utils/tenant.py
+"""Unwired single-tenant placeholder.
 
-Enterprise Multi-Tenancy & White-Labeling Configuration.
-Manages tenant-specific branding, custom domain mapping, and theme overrides.
+No service, package, test, or script imports this module. `get_tenant_branding`
+returns synthetic values derived from the supplied id; it does not implement
+multi-tenancy, tenant storage, custom-domain routing, or white-labeling. Those
+capabilities are deferred under D-03.
 """
 
 from __future__ import annotations
@@ -19,9 +20,7 @@ class TenantConfig:
     settings: dict = field(default_factory=dict)
 
 def get_tenant_branding(tenant_id: str) -> TenantConfig:
-    """
-    Retrieves enterprise white-label branding and custom domain settings for a given tenant.
-    """
+    """Return synthetic placeholder branding; no tenant configuration is persisted."""
     return TenantConfig(
         tenant_id=tenant_id,
         business_name=f"Enterprise Store ({tenant_id})",
