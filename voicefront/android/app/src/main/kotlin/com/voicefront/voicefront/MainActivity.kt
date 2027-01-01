@@ -140,6 +140,10 @@ class MainActivity : FlutterActivity() {
             .put("data".toByteArray()).putInt(pcm.size).put(pcm).array()
 
     override fun onStop() {
+        // A late permission grant must not start the mic in the background.
+        val pending = pendingStartResult
+        pendingStartResult = null
+        pending?.error("interrupted", "Recording was interrupted.", null)
         stopRecording(null)
         super.onStop()
     }

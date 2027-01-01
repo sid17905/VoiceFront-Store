@@ -4,7 +4,7 @@
 **Phase:** Phase 2 - Feature Completion and Integration Increment 1  
 **Track:** Layout Rendering and Flutter Client Engineer  
 **Task:** `DHI-07` — QA report, repair, preview and local-workspace lifecycle  
-**Priority / effort / status:** P0 / 6h / NOT STARTED
+**Priority / effort / status:** P0 / 6h / COMPLETED
 
 > Daily note: Second integration checkpoint; collect evidence before calendar-boundary dates.
 
@@ -25,7 +25,7 @@ Verify that users can audit, repair, preview and publish only a passed version a
 | Module | M07 Flutter |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -177,15 +177,13 @@ Report format: criterion-by-criterion PASS/FAIL/BLOCKED; commands and results; n
 
 ## End-of-Day Reporting Format
 
-Submit this report at end of day:
+**Local results for 2027-01-01**
 
-- Completed tasks with task IDs and evidence:
-- Incomplete tasks with reason and remaining work:
-- Modified/added files:
-- Tests executed and exact results:
-- Commit or change reference, if available:
-- Actual failures encountered:
-- New findings or decisions needed:
-- Blockers and affected tasks/owners:
-- Carry-forward task IDs and proposed revised date:
-- Next-day requirements and handoff notes:
+- **DHI-07 passed the local checks.** The client verifies that the status, critical count and findings agree. A stored repair must have different HTML revision metadata and a fresh ID. The result card shows the ID beside its own report.
+- **QA and publishing passed with mock HTTP.** The walkthrough followed `_audit()` through insertion of a new revision, reload, preview and `_publish()`. Only the passing revision reached the mock publisher. A partial repair with critical findings stayed blocked. Missing or reused repair IDs, inconsistent QA responses and a fresh publish rejection never enabled publishing.
+- **Local storage passed on Windows.** The isolated file test verified queued writes, replacement, reload, malformed JSON, a blocked temporary file and recovery on the next save. Widget tests retained readable history, handled short IDs, surfaced save errors and disabled publishing for a corrupt report.
+- **Preview checks passed.** JavaScript stays disabled. The navigation test permits the local blank page, its section links and HTTPS links with a host and no user information. Unsupported clients show a localized message. A native Android WebView run remains unverified.
+- **Changed files.** Under `voicefront/lib`, the work covers `screens/chat_screen.dart`, `screens/webview_screen.dart`, `services/account_manager.dart`, `services/voicefront_backend_service.dart`, `services/copy.dart`, `widgets/storefront_result_card.dart` and `widgets/settings_drawer.dart`. Tests are in `voicefront/test/widget_test.dart`. Status is in this sheet and the two tracking logs. The previous local step is `71f2370`.
+- **Evidence.** From `voicefront`, `flutter test --no-pub --reporter expanded` passed 33 tests. From the root, `python scripts/verify_step.py F1` ran `flutter analyze --no-pub --fatal-infos voicefront` with no issues. Both exited 0, as did `git diff --check`.
+- **Failures resolved.** A rejected publish could leave the cached pass usable. A short version ID could break the drawer. The initial F1 run flagged braces and constructor initialization. Those checks now pass.
+- **Handoff.** DHI-08 can use the typed QA and publish failures for safe messages. No cloud upload or native device run was attempted. Device testing carries forward to the DHI-10 platform check when tooling is available.

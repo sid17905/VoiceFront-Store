@@ -4,7 +4,7 @@
 **Phase:** Phase 3 - Hardening and Integration Increment 2  
 **Track:** Layout Rendering and Flutter Client Engineer  
 **Task:** `DHI-09` — Client accessibility and usability check  
-**Priority / effort / status:** P1 / 6h / NOT STARTED
+**Priority / effort / status:** P1 / 6h / COMPLETED
 
 > Daily note: No holiday was confirmed; keep coordination light and prioritize verification.
 
@@ -25,7 +25,7 @@ Check keyboard focus, labels, contrast, touch targets, localization and error me
 | Module | M07 Flutter |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -174,15 +174,32 @@ Report format: criterion-by-criterion PASS/FAIL/BLOCKED; commands and results; n
 
 ## End-of-Day Reporting Format
 
-Submit this report at end of day:
+**DHI-09 completed locally on 2027-01-01 IST for the January 2 plan.** The starting revision was `15cadb5`. DHI-06 and DHI-07 were complete. The baseline Flutter suite passed 43 tests.
 
-- Completed tasks with task IDs and evidence:
-- Incomplete tasks with reason and remaining work:
-- Modified/added files:
-- Tests executed and exact results:
-- Commit or change reference, if available:
-- Actual failures encountered:
-- New findings or decisions needed:
-- Blockers and affected tasks/owners:
-- Carry-forward task IDs and proposed revised date:
-- Next-day requirements and handoff notes:
+### Accessibility checklist
+
+| Check | Result | Evidence |
+|---|---|---|
+| Primary controls and labels | PASS | The description and obscured operator key retain field labels. Product names, prices, currencies and remove buttons include the item number, including after removal. Chrome now exposes the sent brief as named, selectable content. |
+| Keyboard navigation | PASS | Tab moved from the drawer to language, new draft, record, description and send. Shift+Tab returned to the description. Widget tests followed focus through the draft menus and products. A mock 401 focused the operator key in Chrome. Cancel returned to chat without a retry. |
+| Touch targets and contrast | PASS | Before the change, Flutter measured 32-pixel button heights and 40 × 40 icon targets on simulated Windows. Light and dark chat and editor screens now pass Flutter's 48 × 48 minimum, labeled-target and text-contrast guidelines on simulated Windows and Android. Chrome measured 48 × 48 for each of the five chat buttons. |
+| Errors without color cues | PASS | Chat, storage, validation and unavailable-preview messages have visible text and live-region semantics. Mock failures preserved the brief and hid server details. Progress indicators have localized labels. |
+| English, Hindi and Marathi | PASS | At 320 × 568 logical pixels with 200% text, widget tests exercised empty chat, rate limiting, draft validation, price entry, save and the preview fallback. The keyboard tests used a 240-pixel bottom inset. Price and currency stack on narrow layouts. Long notices and actions can scroll. |
+| Preview controls | PASS in widgets | The selected mode has a check mark and exposes its state. A stand-in page changed from 320 to 1024 logical pixels in desktop mode. Chrome displayed the WebView fallback and returned to chat. |
+
+### Verification
+
+| Command or review | Measured result |
+|---|---|
+| `python scripts/verify_step.py G2` from the root | GREEN before editing. |
+| `flutter test --no-pub --reporter expanded` from `voicefront` | 59 passed, including 16 new accessibility cases. Exit 0. |
+| `python scripts/verify_step.py F1` from the root | GREEN. `flutter analyze --no-pub --fatal-infos voicefront` reported no issues in 8.3 seconds. Exit 0. |
+| `flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --dart-define=API_HOST=127.0.0.1` from `voicefront` | Built `build/web`, exit 0. |
+| Headless Chrome 159.0.8154.113 with Playwright | Reviewed screenshots and accessibility trees at 320 × 568 and 360 × 740. Checked localized prompts, mock 429, Marathi validation, preview fallback and the key dialog. Button sizes came from `page.get_by_role('button')` and `bounding_box()`. |
+| `git diff --check` | Exit 0. |
+
+**Files changed.** The client changes are in `voicefront/lib/screens/chat_screen.dart`, `draft_screen.dart`, `webview_screen.dart` and `voicefront/lib/theme/app_theme.dart`. Tests are in `voicefront/test/widget_test.dart`. Status is recorded in this sheet, `TRACKING/PROGRESS_TRACKER.md` and `TRACKING/CHANGE_LOG.md`.
+
+**Issues resolved.** The local Flutter SDK lacked web build files. Caching the web SDK and restoring missing files from the matching archive enabled browser review. The first F1 run failed. Dart identified a redundant import and deprecated test matcher. Removing the import and using `isSemantics` cleared the diagnostics. The Windows verifier used a temporary launcher for `flutter.bat`.
+
+**Platform limits and handoff.** HTTP was mocked. No live services or cloud publication were tested. Chrome reported that draft storage and native WebView preview were unavailable. Flutter detected no Android device or emulator. Native WebView, recording and TalkBack still need a device check under DHI-10 on January 4. Any resulting client defects go to DHI-11.

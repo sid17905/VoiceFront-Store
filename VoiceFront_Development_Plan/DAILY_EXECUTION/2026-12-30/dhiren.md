@@ -4,7 +4,7 @@
 **Phase:** Phase 2 - Feature Completion and Integration Increment 1  
 **Track:** Layout Rendering and Flutter Client Engineer  
 **Task:** `DHI-06` — Draft editing, localization and invalid-field UX  
-**Priority / effort / status:** P1 / 6h / NOT STARTED
+**Priority / effort / status:** P1 / 6h / COMPLETED
 
 > Daily note: Continue multilingual, persistence-decision and client work.
 
@@ -25,7 +25,7 @@ Ensure users can correct extraction errors and understand locale-sensitive gener
 | Module | M07 Flutter |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -172,15 +172,12 @@ Report format: criterion-by-criterion PASS/FAIL/BLOCKED; commands and results; n
 
 ## End-of-Day Reporting Format
 
-Submit this report at end of day:
+**Local results for 2027-01-01**
 
-- Completed tasks with task IDs and evidence:
-- Incomplete tasks with reason and remaining work:
-- Modified/added files:
-- Tests executed and exact results:
-- Commit or change reference, if available:
-- Actual failures encountered:
-- New findings or decisions needed:
-- Blockers and affected tasks/owners:
-- Carry-forward task IDs and proposed revised date:
-- Next-day requirements and handoff notes:
+- **DHI-06 passed the local checks.** The editor checks the shop name, category and every item name before generating. Save retains unfinished rows and review prompts. The buttons stay visible while scrolling.
+- **Editing and language checks passed.** Tests edited the shop name, category, description, products, hours, location and contact details without altering the original version. The English, Hindi and Marathi cases matched the selected page language to the layout `Accept-Language` header and continued to QA with mock responses.
+- **Data retention passed.** The 60-item test scrolled past a blank shop name, blocked generation and saved all 60 rows, including an unnamed item priced at 45.
+- **Files.** The changes cover `voicefront/lib/screens/draft_screen.dart`, `voicefront/lib/screens/chat_screen.dart`, `voicefront/lib/services/copy.dart`, `voicefront/test/widget_test.dart`, this status sheet and the tracking logs. The local merge base for this work is `f0efa0e`.
+- **Evidence.** From the root, `python scripts/verify_step.py G2` was green before edits. `python scripts/verify_step.py F1` ran `flutter analyze --no-pub --fatal-infos voicefront` and returned green with no issues. From `voicefront`, `flutter test --no-pub --reporter expanded` passed 22 tests, up from 17 before the change. `git diff --check` exited 0.
+- **Failures resolved.** The previous editor validated mounted fields only and filtered unnamed rows on save. The first test run also exposed mock header casing and F1 flagged a Dart null-aware element. Correcting the test helper resolved both without changing the assertions.
+- **Handoff.** DHI-07 can use the saved draft and version flow. AAY-03 and AAY-06 still own live extraction evidence. The client used the frozen contract. No DHI-06 work carries forward.
