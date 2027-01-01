@@ -47,6 +47,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Timer? _recordingTimer;
   bool _recording = false;
   bool _ready = false;
+  bool _storageError = false;
 
   VoiceFrontCopy get copy => VoiceFrontCopy(widget.locale);
 
@@ -74,22 +75,39 @@ class _ChatScreenState extends State<ChatScreen> {
     try {
       final data = await _storage.load();
       if (!mounted) return;
-      _draft = data['draft'] as Map<String, dynamic>?;
+      final draft = data['draft'];
+      if (draft != null) {
+        if (DraftStore.validDraft(draft)) {
+          _draft = draft as Map<String, dynamic>;
+        } else {
+          _storageError = true;
+        }
+      }
       final storedLanguage = data['pageLanguage'];
-      _pageLanguage = storedLanguage is String &&
-              languages.containsKey(storedLanguage)
+      _pageLanguage =
+          storedLanguage is String && languages.containsKey(storedLanguage)
           ? storedLanguage
           : widget.locale;
-      _issues = (data['issues'] as List?)?.cast<String>() ?? [];
-      _versions.addAll(
-        (data['versions'] as List? ?? []).map(
-          (value) => StorefrontVersion.fromJson(value as Map<String, dynamic>),
-        ),
-      );
-    } on MissingPluginException {
-      // Local history is unavailable on a platform without storage support.
+      final issues = data['issues'] ?? [];
+      if (issues is List && issues.every((field) => field is String)) {
+        _issues = List<String>.from(issues);
+      } else {
+        _storageError = true;
+      }
+      // Keep readable history even if one saved record is damaged.
+      final ids = <String>{};
+      for (final value in data['versions'] as List? ?? []) {
+        try {
+          if (value is! Map<String, dynamic>) throw const FormatException();
+          final version = StorefrontVersion.fromJson(value);
+          if (!ids.add(version.id)) throw const FormatException();
+          _versions.add(version);
+        } on FormatException {
+          _storageError = true;
+        }
+      }
     } catch (_) {
-      _notice = 'storage';
+      _storageError = true;
     } finally {
       if (mounted) setState(() => _ready = true);
     }
@@ -103,8 +121,9 @@ class _ChatScreenState extends State<ChatScreen> {
         'issues': _issues,
         'versions': _versions.map((version) => version.toJson()).toList(),
       });
+      if (mounted && _storageError) setState(() => _storageError = false);
     } catch (_) {
-      if (mounted) setState(() => _notice = 'storage');
+      if (mounted) setState(() => _storageError = true);
     }
   }
 
@@ -125,6 +144,9 @@ class _ChatScreenState extends State<ChatScreen> {
       );
       if (!mounted) return;
       final spec = result['storefront_spec'] as Map<String, dynamic>;
+      if (!DraftStore.validDraft(spec)) {
+        throw const BackendException(502, errorCode: 'INVALID_RESPONSE');
+      }
       final invalid = result['invalid_fields'] as List? ?? [];
       setState(() {
         _draft = spec;
@@ -260,6 +282,12 @@ class _ChatScreenState extends State<ChatScreen> {
     if (mounted && result.generate) await _render();
   }
 
+  void _checkNewPage(RenderedPage page) {
+    if (_versions.any((item) => item.id == page.version)) {
+      throw const BackendException(502, errorCode: 'INVALID_RESPONSE');
+    }
+  }
+
   Future<void> _render() async {
     final draft = _draft;
     if (draft == null || _busy != null) return;
@@ -278,6 +306,7 @@ class _ChatScreenState extends State<ChatScreen> {
         requestId,
       );
       if (!mounted) return;
+      _checkNewPage(page);
       final version = StorefrontVersion(
         id: page.version,
         html: page.html,
@@ -305,7 +334,7 @@ class _ChatScreenState extends State<ChatScreen> {
     bool repair = false,
     String? requestId,
   }) async {
-    if (version.auditing) return;
+    if (version.busy) return;
     setState(() {
       version.auditing = true;
       version.auditFailed = false;
@@ -318,18 +347,21 @@ class _ChatScreenState extends State<ChatScreen> {
       );
       if (!mounted) return;
       final repaired = result.repairedPage;
+      final report = result.report;
+      if (repaired != null) _checkNewPage(repaired);
       setState(() {
         if (repaired == null) {
-          version.report = result.report;
+          version.report = report;
         } else {
           _versions.insert(
             0,
             StorefrontVersion(
               id: repaired.version,
               html: repaired.html,
-              spec: version.spec,
+              spec:
+                  jsonDecode(jsonEncode(version.spec)) as Map<String, dynamic>,
               locale: version.locale,
-              report: result.report,
+              report: report,
             ),
           );
         }
@@ -373,7 +405,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<String?> _publish(StorefrontVersion version) async {
-    if (!version.passed || version.auditing || version.publishing) return null;
+    if (!version.canPublish) return null;
     setState(() => version.publishing = true);
     final requestId = _newRequestId();
     try {
@@ -387,7 +419,13 @@ class _ChatScreenState extends State<ChatScreen> {
       } on BackendException catch (error) {
         if (error.statusCode != 401 || !mounted) rethrow;
         _operatorKey = await _askForKey();
-        if (_operatorKey == null || _operatorKey!.isEmpty) return null;
+        if (!mounted ||
+            _operatorKey == null ||
+            _operatorKey!.isEmpty ||
+            !version.passed ||
+            version.auditing) {
+          return null;
+        }
         url = await VoiceFrontBackendService.publish(
           version.id,
           requestId,
@@ -398,7 +436,19 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() => version.url = url);
       await _save();
       return url;
-    } catch (_) {
+    } catch (error) {
+      // Publish checks the stored bytes again. Its gate supersedes a local pass.
+      if (mounted &&
+          error is BackendException &&
+          (error.statusCode == 409 ||
+              error.statusCode == 404 ||
+              error.errorCode == 'PUBLISH_QA_UNAVAILABLE')) {
+        setState(() {
+          version.auditFailed = true;
+          version.report = null;
+        });
+        await _save();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(copy.text('error'))));
@@ -415,7 +465,7 @@ class _ChatScreenState extends State<ChatScreen> {
         builder: (_) => StorefrontPreviewScreen(
           version: version,
           copy: copy,
-          onPublish: version.passed ? () => _publish(version) : null,
+          onPublish: version.canPublish ? () => _publish(version) : null,
         ),
       ),
     );
@@ -522,20 +572,15 @@ class _ChatScreenState extends State<ChatScreen> {
                         ? null
                         : () =>
                               _edit(spec: version.spec, locale: version.locale),
-                    onAudit: version.auditing ? null : () => _audit(version),
-                    onRepair: version.auditing
-                        ? null
-                        : () => _audit(version, repair: true),
-                    onPublish:
-                        version.passed &&
-                            !version.publishing &&
-                            !version.auditing
-                        ? () => _publish(version)
-                        : null,
+                    onAudit: () => _audit(version),
+                    onRepair: () => _audit(version, repair: true),
+                    onPublish: () => _publish(version),
                   ),
               ],
             ),
           ),
+          if (_storageError)
+            Semantics(liveRegion: true, child: Text(copy.text('storage'))),
           if (_notice != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

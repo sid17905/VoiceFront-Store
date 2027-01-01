@@ -158,6 +158,8 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2027-01-01 | Dhiren | Integration | Local `Dhiren` branch | `9ea202d` | `f0efa0e` | Merged `origin/main` at `1690391`. Both tracker conflicts resolved with all Dhiren entries preserved. The merged tree matched main. |
 | 2027-01-01 | Dhiren | Status | `DHI-06` / 2026-12-30 | NOT STARTED | IN PROGRESS | Baseline G2 and F1 green. All 17 Flutter tests passed. Using the frozen extraction contract while AAY-03 and AAY-06 remain open. |
 | 2027-01-01 | Dhiren | Evidence | `DHI-06` / 2026-12-30 | IN PROGRESS | COMPLETED | Draft validation checks off-screen fields and keeps incomplete rows on save. Five new widget tests passed. F1 reported no issues and all 22 Flutter tests passed. |
+| 2027-01-01 | Dhiren | Status | `DHI-07` / 2026-12-31 | NOT STARTED | IN PROGRESS | Checking version-specific QA results, local files and preview navigation after DHI-06 passed. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-07` / 2026-12-31 | IN PROGRESS | COMPLETED | F1 green and 33 Flutter tests passed. Tests verified separate repair reports, the publish gate, preview navigation and Windows workspace recovery after a write failure. |
 
 ## Change Entry Template
 

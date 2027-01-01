@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,18 +7,21 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:voicefront/main.dart';
 import 'package:voicefront/screens/chat_screen.dart';
+import 'package:voicefront/screens/webview_screen.dart';
 import 'package:voicefront/services/account_manager.dart';
 import 'package:voicefront/services/copy.dart';
 
 class _Workspace extends DraftStore {
   _Workspace([this.data = const {}]);
   Map<String, dynamic> data;
+  bool failWrites = false;
 
   @override
   Future<Map<String, dynamic>> load() async => data;
 
   @override
   Future<void> save(Map<String, dynamic> data) async {
+    if (failWrites) throw const FileSystemException('write failed');
     this.data = jsonDecode(jsonEncode(data)) as Map<String, dynamic>;
   }
 }
@@ -46,12 +50,13 @@ Future<void> _tap(WidgetTester tester, String text) async {
 
 Finder _field(String key) => find.byKey(ValueKey(key));
 
-http.Response _json(Object data, {String? version}) => http.Response.bytes(
-  utf8.encode(jsonEncode(data)),
-  200,
-  // MockClient passes headers through. Real http clients lowercase them.
-  headers: {'x-storefront-version': ?version},
-);
+http.Response _json(Object data, {String? version, int status = 200}) =>
+    http.Response.bytes(
+      utf8.encode(jsonEncode(data)),
+      status,
+      // MockClient passes headers through. Real http clients lowercase them.
+      headers: {'x-storefront-version': ?version},
+    );
 
 const _pass = {
   'passed': true,
@@ -61,6 +66,33 @@ const _pass = {
   'repaired_count': 0,
   'violations': [],
 };
+
+const _fail = {
+  'passed': false,
+  'pass_rule': 'no-critical',
+  'total_violations': 1,
+  'critical_violations': 1,
+  'repaired_count': 0,
+  'violations': [
+    {'rule_id': 'contrast', 'severity': 'critical'},
+  ],
+};
+
+Map<String, dynamic> _stored(String id, [Map<String, dynamic>? report]) => {
+  'id': id,
+  'html': '<main>$id</main>',
+  'locale': 'en',
+  'spec': {'shop_name': 'Tea shop', 'category': 'food'},
+  'report': report,
+};
+
+FilledButton _publishFor(WidgetTester tester, String id) =>
+    tester.widget<FilledButton>(
+      find.descendant(
+        of: find.byKey(ValueKey(id)),
+        matching: find.widgetWithText(FilledButton, 'Publish'),
+      ),
+    );
 
 void main() {
   testWidgets('app renders the chat shell', (WidgetTester tester) async {
@@ -280,4 +312,265 @@ void main() {
       expect(storage.data['versions'], isEmpty);
     },
   );
+
+  testWidgets(
+    'audit and repair keep separate reports and publish only the passing ID',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(750, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final storage = _Workspace({
+        'versions': [_stored('original')],
+      });
+      final requests = <Map<String, dynamic>>[];
+      const live = 'https://example.org/storefronts/revision/index.html';
+      await http.runWithClient(
+        () async {
+          await _openChat(tester, storage);
+          expect(_publishFor(tester, 'original').onPressed, isNull);
+          await _tap(tester, 'Run QA');
+          expect(find.text('QA found critical issues'), findsOneWidget);
+          expect(_publishFor(tester, 'original').onPressed, isNull);
+          await _tap(tester, 'Try repairs');
+          expect(_publishFor(tester, 'original').onPressed, isNull);
+          expect(_publishFor(tester, 'revision').onPressed, isNotNull);
+          await tester.tap(
+            find.descendant(
+              of: find.byKey(const ValueKey('revision')),
+              matching: find.text('Publish'),
+            ),
+          );
+          await tester.pumpAndSettle();
+        },
+        () => MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          requests.add(body);
+          if (request.url.port == 8005) return _json({'live_url': live});
+          if (body['auto_repair'] == true) {
+            return _json({
+              'status': 'REPAIRED',
+              'qa_report': {..._pass, 'repaired_count': 1},
+              'repaired_html': '<main>Repaired</main>',
+            }, version: 'revision');
+          }
+          return _json({'status': 'FAILED', 'qa_report': _fail});
+        }),
+      );
+      expect(requests, [
+        {'version_id': 'original', 'auto_repair': false},
+        {'version_id': 'original', 'auto_repair': true},
+        {'version_id': 'revision'},
+      ]);
+      final versions = storage.data['versions'] as List;
+      expect(versions, hasLength(2));
+      expect(versions.last['report'], _fail);
+      expect(versions.last['html'], '<main>original</main>');
+      expect(versions.last['url'], isNull);
+      expect(versions.first['html'], '<main>Repaired</main>');
+      expect(versions.first['report']['repaired_count'], 1);
+      expect(versions.first['url'], live);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _openChat(tester, storage);
+      expect(_publishFor(tester, 'original').onPressed, isNull);
+      expect(_publishFor(tester, 'revision').onPressed, isNotNull);
+      expect(find.text(live), findsOneWidget);
+    },
+  );
+
+  for (final id in [null, 'existing', 'partial']) {
+    testWidgets('repair cannot transfer a pass to the wrong version ($id)', (
+      tester,
+    ) async {
+      final storage = _Workspace({
+        'versions': [_stored('existing', _fail)],
+      });
+      final partial = id == 'partial';
+      await http.runWithClient(
+        () async {
+          await _openChat(tester, storage);
+          await _tap(tester, 'Try repairs');
+        },
+        () => MockClient(
+          (_) async => _json({
+            'status': partial ? 'FAILED' : 'REPAIRED',
+            'qa_report': {...(partial ? _fail : _pass), 'repaired_count': 1},
+            'repaired_html': '<main>Attempt</main>',
+          }, version: id),
+        ),
+      );
+      expect(_publishFor(tester, 'existing').onPressed, isNull);
+      final versions = storage.data['versions'] as List;
+      if (partial) {
+        expect(versions, hasLength(2));
+        expect(versions.first['id'], 'partial');
+        expect(_publishFor(tester, 'partial').onPressed, isNull);
+      } else {
+        expect(versions, hasLength(1));
+        expect(versions.single['report'], isNull);
+        expect(find.text('Run QA'), findsOneWidget);
+      }
+    });
+  }
+
+  testWidgets('contradictory QA status cannot enable Publish', (tester) async {
+    final storage = _Workspace({
+      'versions': [_stored('pending')],
+    });
+    await http.runWithClient(
+      () async {
+        await _openChat(tester, storage);
+        await _tap(tester, 'Run QA');
+      },
+      () => MockClient(
+        (_) async => _json({'status': 'FAILED', 'qa_report': _pass}),
+      ),
+    );
+    expect(_publishFor(tester, 'pending').onPressed, isNull);
+    expect(find.text('QA unavailable'), findsOneWidget);
+    expect(storage.data['versions'].single['report'], isNull);
+  });
+
+  testWidgets(
+    'preview without a WebView shows a notice and returns to the chat',
+    (tester) async {
+      final storage = _Workspace({
+        'versions': [_stored('preview', _fail)],
+      });
+      await _openChat(tester, storage);
+      await _tap(tester, 'Preview');
+      expect(find.textContaining('Preview is unavailable.'), findsOneWidget);
+      expect(find.text('Publish'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(_publishFor(tester, 'preview').onPressed, isNull);
+    },
+  );
+
+  test('a pass with noncritical findings publishes only while idle', () {
+    final version = StorefrontVersion.fromJson(
+      _stored('checked', {
+        ..._pass,
+        'total_violations': 1,
+        'violations': [
+          {'rule_id': 'heading-order', 'severity': 'minor'},
+        ],
+      }),
+    );
+    expect(version.canPublish, isTrue);
+    version.auditing = true;
+    expect(version.canPublish, isFalse);
+    version.auditing = false;
+    version.publishing = true;
+    expect(version.canPublish, isFalse);
+  });
+
+  testWidgets('fresh publish QA rejection invalidates the cached pass', (
+    tester,
+  ) async {
+    final storage = _Workspace({
+      'versions': [_stored('v1', _pass)],
+    });
+    await http.runWithClient(
+      () async {
+        await _openChat(tester, storage);
+        await _tap(tester, 'Publish');
+      },
+      () => MockClient(
+        (_) async =>
+            _json({'error_code': 'PUBLISH_QA_NOT_PASSED'}, status: 409),
+      ),
+    );
+    expect(_publishFor(tester, 'v1').onPressed, isNull);
+    expect(storage.data['versions'].single['report'], isNull);
+    expect(storage.data['versions'].single['auditFailed'], isTrue);
+    expect(find.text('Run QA'), findsOneWidget);
+  });
+
+  testWidgets('damaged history and save errors leave the chat usable', (
+    tester,
+  ) async {
+    final storage = _Workspace({
+      'draft': {
+        'products': [false],
+      },
+      'issues': [7],
+      'versions': [
+        null,
+        {'id': 'broken'},
+        _stored('v1', {..._fail, 'passed': true, 'critical_violations': 0}),
+        _stored('v1', _pass),
+        _stored('v2', _pass),
+      ],
+    })..failWrites = true;
+    await _openChat(tester, storage);
+    expect(find.text('Draft storage is unavailable.'), findsOneWidget);
+    expect(find.text('Review shop details'), findsNothing);
+    expect(_publishFor(tester, 'v1').onPressed, isNull);
+    expect(_publishFor(tester, 'v2').onPressed, isNotNull);
+    tester.state<ScaffoldState>(find.byType(Scaffold)).openDrawer();
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(Drawer), matching: find.text('v1')),
+      findsOneWidget,
+    );
+    tester.state<ScaffoldState>(find.byType(Scaffold)).closeDrawer();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('New draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft storage is unavailable.'), findsOneWidget);
+    expect(find.textContaining('write failed'), findsNothing);
+    storage.failWrites = false;
+    await tester.tap(find.byTooltip('New draft'));
+    await tester.pumpAndSettle();
+    expect(find.text('Draft storage is unavailable.'), findsNothing);
+    expect(storage.data['versions'], hasLength(2));
+  });
+
+  test('workspace serializes saves, survives failed writes and rejects corrupt JSON', () async {
+    final dir = await Directory.systemTemp.createTemp('voicefront-draft-test-');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = DraftStore(directory: dir);
+    final file = File('${dir.path}/voicefront-workspace.json');
+    final data = {
+      'pageLanguage': 'mr',
+      'versions': [_stored('v1', _pass)],
+    };
+    expect(await store.load(), isEmpty);
+    await Future.wait([
+      store.save({'versions': []}),
+      store.save(data),
+    ]);
+    expect(await DraftStore(directory: dir).load(), data);
+    final blocked = Directory('${file.path}.tmp');
+    await blocked.create();
+    await expectLater(store.save({}), throwsA(isA<FileSystemException>()));
+    expect(await store.load(), data);
+    await blocked.delete();
+    await store.save({'pageLanguage': 'hi'});
+    expect(await store.load(), {'pageLanguage': 'hi'});
+    expect(await File('${file.path}.tmp').exists(), isFalse);
+    for (final corrupt in ['{', '[]']) {
+      await file.writeAsString(corrupt);
+      await expectLater(store.load(), throwsFormatException);
+    }
+  });
+
+  test('preview limits navigation to the local page and HTTPS links', () {
+    for (final url in [
+      'about:blank',
+      'about:blank#hours',
+      'https://example.org/shop',
+    ]) {
+      expect(StorefrontPreviewScreen.allowsNavigation(url), isTrue);
+    }
+    for (final url in [
+      'about:config',
+      'data:text/html,x',
+      'http://example.org',
+      'file:///local',
+      'javascript:void(0)',
+      'https:missing-host',
+    ]) {
+      expect(StorefrontPreviewScreen.allowsNavigation(url), isFalse);
+    }
+  });
 }

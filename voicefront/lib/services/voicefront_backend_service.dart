@@ -16,12 +16,47 @@ class RenderedPage {
   const RenderedPage(this.version, this.html);
   final String version;
   final String html;
+
+  static final _versionId = RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$');
+
+  static bool isValid(Object? id, Object? html) =>
+      id is String &&
+      _versionId.hasMatch(id) &&
+      html is String &&
+      html.trim().isNotEmpty;
 }
 
 class AuditResult {
   const AuditResult(this.report, this.repairedPage);
   final Map<String, dynamic> report;
   final RenderedPage? repairedPage;
+
+  // Use the same no-critical rule for live responses and saved history.
+  static bool validReport(Object? report) {
+    if (report is! Map<String, dynamic>) return false;
+    final findings = report['violations'];
+    final critical = report['critical_violations'];
+    final repairs = report['repaired_count'];
+    if (findings is! List ||
+        report['pass_rule'] != 'no-critical' ||
+        critical is! int ||
+        report['passed'] != (critical == 0) ||
+        repairs is! int ||
+        repairs < 0 ||
+        report['total_violations'] != findings.length) {
+      return false;
+    }
+    var foundCritical = 0;
+    for (final item in findings) {
+      if (item is! Map<String, dynamic> ||
+          item['rule_id'] is! String ||
+          item['severity'] is! String) {
+        return false;
+      }
+      if (item['severity'] == 'critical') foundCritical++;
+    }
+    return critical == foundCritical;
+  }
 }
 
 class VoiceFrontBackendService {
@@ -209,7 +244,9 @@ class VoiceFrontBackendService {
     final body = _decode(response);
     final version = response.headers['x-storefront-version']?.trim();
     final html = body['html'];
-    if (version == null || version.isEmpty || html is! String) {
+    if (version == null ||
+        html is! String ||
+        !RenderedPage.isValid(version, html)) {
       throw const BackendException(
         502,
         errorCode: 'INVALID_RESPONSE',
@@ -233,33 +270,7 @@ class VoiceFrontBackendService {
     );
     final body = _decode(response);
     final report = body['qa_report'];
-    final status = body['status'];
-    if (report is! Map<String, dynamic> ||
-        status is! String ||
-        !const {'PASSED', 'REPAIRED', 'FAILED'}.contains(status)) {
-      throw const BackendException(
-        502,
-        errorCode: 'INVALID_RESPONSE',
-        message: 'The QA response did not match the report contract.',
-      );
-    }
-    final critical = report['critical_violations'];
-    if (critical is! int ||
-        critical < 0 ||
-        report['passed'] is! bool ||
-        report['passed'] != (critical == 0)) {
-      throw const BackendException(
-        502,
-        errorCode: 'INVALID_RESPONSE',
-        message: 'The QA response did not match the report contract.',
-      );
-    }
-    final violations = report['violations'];
-    if (violations is! List ||
-        violations.any(
-          (item) =>
-              item is! Map<String, dynamic> || item['rule_id'] is! String,
-        )) {
+    if (report is! Map<String, dynamic> || !AuditResult.validReport(report)) {
       throw const BackendException(
         502,
         errorCode: 'INVALID_RESPONSE',
@@ -268,25 +279,28 @@ class VoiceFrontBackendService {
     }
     final repairId = response.headers['x-storefront-version']?.trim();
     final html = body['repaired_html'];
-    if (html != null && html is! String) {
+    // A repair may leave critical violations, in which case status is FAILED.
+    final repaired = report['repaired_count'] != 0;
+    final expectedStatus = report['passed'] == false
+        ? 'FAILED'
+        : repaired
+        ? 'REPAIRED'
+        : 'PASSED';
+    if (body['status'] != expectedStatus ||
+        (repaired
+            ? !repair ||
+                  repairId == version ||
+                  !RenderedPage.isValid(repairId, html)
+            : repairId != null || html != null)) {
       throw const BackendException(
         502,
         errorCode: 'INVALID_RESPONSE',
-        message: 'The QA response contained invalid repaired HTML.',
-      );
-    }
-    final hasRepairId = repairId != null && repairId.isNotEmpty;
-    final hasRepairedHtml = html is String && html.isNotEmpty;
-    if (hasRepairId != hasRepairedHtml) {
-      throw const BackendException(
-        502,
-        errorCode: 'INVALID_RESPONSE',
-        message: 'The QA repair version and HTML did not match.',
+        message: 'The QA status and repair metadata did not match the report.',
       );
     }
     return AuditResult(
       report,
-      hasRepairId ? RenderedPage(repairId, html as String) : null,
+      repaired ? RenderedPage(repairId!, html as String) : null,
     );
   }
 

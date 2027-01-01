@@ -149,6 +149,11 @@ class VoiceFrontCopy {
       'पूर्वावलोकन तयार करा',
     ],
     'preview': ['Preview', 'पूर्वावलोकन', 'पूर्वावलोकन'],
+    'previewUnavailable': [
+      'Preview is unavailable. Try a device with WebView support.',
+      'पूर्वावलोकन उपलब्ध नहीं है। WebView वाले डिवाइस पर कोशिश करें।',
+      'पूर्वावलोकन उपलब्ध नाही. WebView असलेल्या डिव्हाइसवर प्रयत्न करा.',
+    ],
     'locale': ['Storefront language', 'स्टोर की भाषा', 'स्टोअरची भाषा'],
     'appLanguage': [
       'App and speech language',

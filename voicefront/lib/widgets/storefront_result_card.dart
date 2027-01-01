@@ -49,6 +49,7 @@ class StorefrontResultCard extends StatelessWidget {
               version.spec['shop_name'] as String,
               style: Theme.of(context).textTheme.titleLarge,
             ),
+            Text(version.id, style: Theme.of(context).textTheme.bodySmall),
             Semantics(liveRegion: true, child: Text(copy.text(status))),
             if (findings.isNotEmpty)
               ExpansionTile(
@@ -69,19 +70,18 @@ class StorefrontResultCard extends StatelessWidget {
                   child: Text(copy.text('preview')),
                 ),
                 TextButton(onPressed: onEdit, child: Text(copy.text('edit'))),
-                if (!version.auditing &&
-                    (version.auditFailed || report == null))
+                if (!version.busy && (version.auditFailed || report == null))
                   TextButton(
                     onPressed: onAudit,
                     child: Text(copy.text('audit')),
                   ),
-                if (!version.auditing && findings.isNotEmpty)
+                if (!version.busy && findings.isNotEmpty)
                   TextButton(
                     onPressed: onRepair,
                     child: Text(copy.text('repair')),
                   ),
                 FilledButton(
-                  onPressed: onPublish,
+                  onPressed: version.canPublish ? onPublish : null,
                   child: Text(copy.text('publish')),
                 ),
               ],
