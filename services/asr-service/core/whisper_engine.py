@@ -26,6 +26,8 @@ DEFAULT_PROMPT = (
 )
 PLACEHOLDER_KEYS = {"", "mock", "placeholder", "your_groq_api_key_here"}
 SUPPORTED_LANGUAGE_HINTS = {"en", "hi", "mr"}
+LIVE_CALL_TIMEOUT_SECONDS = 25
+TRANSCRIPTION_TIMEOUT_SECONDS = 45
 LANGUAGE_ALIASES = {
     "english": "en",
     "hindi": "hi",
@@ -117,7 +119,9 @@ def _live_call(
     if language_hint:
         kwargs["language"] = language_hint
 
-    response = client.with_options(timeout=25, max_retries=0).audio.transcriptions.create(**kwargs)
+    response = client.with_options(
+        timeout=LIVE_CALL_TIMEOUT_SECONDS, max_retries=0
+    ).audio.transcriptions.create(**kwargs)
     text = getattr(response, "text", "") or ""
     return {
         "transcript": normalize_transcript(text),
@@ -168,8 +172,11 @@ async def transcribe_audio(
     try:
         result = await asyncio.wait_for(
             asyncio.to_thread(call, file_bytes, filename, language, api_key),
-            timeout=45,
+            timeout=TRANSCRIPTION_TIMEOUT_SECONDS,
         )
+    except (asyncio.TimeoutError, TimeoutError) as exc:
+        logger.error("live transcription timed out after %ds", TRANSCRIPTION_TIMEOUT_SECONDS)
+        raise AsrUnavailable("transcription service timed out") from exc
     except Exception as exc:
         logger.error("live transcription failed: %s", type(exc).__name__)
         raise AsrUnavailable("transcription service unavailable") from exc

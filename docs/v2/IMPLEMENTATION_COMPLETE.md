@@ -1,5 +1,7 @@
 # VoiceFront-Store V2: Reconciled Implementation Status
 
+**1 January 2027** — [Team plan and quick links](2027-01-01/README.md) · [Current audit and session handoff](2027-01-01/VOICEFRONT_HANDOFF_2027-01-01.md) · [Dependency-ordered stabilization plan](2027-01-01/VOICEFRONT_STABILIZATION_2027-01-01.md) · [Website capture and component matching](2027-01-01/VOICEFRONT_COMPONENT_MATCHING_2027-01-01.md)
+
 Reconciled on 2026-12-31 as part of `SID-08`. Earlier versions of this file claimed
 `100% Functional` and `PRODUCTION-READY`; those claims were stale and overstated the
 current evidence. This file summarizes the implemented baseline and points to measured

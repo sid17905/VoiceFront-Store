@@ -3,6 +3,15 @@ from __future__ import annotations
 import re
 import unicodedata
 
+_CURRENCY_PREFIX = re.compile(
+    r"(?:₹\s*|(?:रुपये|रुपए|रु\.?)\s*|\b(?:rupees?|inr)\b\s+|\brs(?:\.\s*|\s+))(?=\d)",
+    re.IGNORECASE,
+)
+_CURRENCY_SUFFIX = re.compile(
+    r"(?<=\d)\s*(?:रुपये|रुपए|\brupees?\b|\binr\b)(?=\s|$|[.,;!?।])",
+    re.IGNORECASE,
+)
+
 
 def normalize_transcript(text: str) -> str:
     """Cleans and standardizes verbatim transcript text."""
@@ -14,13 +23,9 @@ def normalize_transcript(text: str) -> str:
         for char in text
     )
 
-    # Normalize the currency label without changing the numeric amount.
-    cleaned = re.sub(r"₹\s*", "Rs ", cleaned)
-    cleaned = re.sub(
-        r"\b(?:rupees|inr)\b|\brs\.?",
-        "Rs ",
-        cleaned,
-        flags=re.IGNORECASE,
-    )
+    # Normalize currency markers only when attached to a numeric amount so
+    # ordinary words and product names are never rewritten.
+    cleaned = _CURRENCY_PREFIX.sub("Rs ", cleaned)
+    cleaned = _CURRENCY_SUFFIX.sub(" Rs", cleaned)
 
     return re.sub(r"\s+", " ", cleaned).strip()

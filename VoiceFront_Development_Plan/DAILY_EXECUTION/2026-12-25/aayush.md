@@ -4,7 +4,7 @@
 **Phase:** Phase 1 - Contracts and Core Stabilization  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-02` — Align language selection, detected-language reporting and normalization  
-**Priority / effort / status:** P0 / 6h / NOT STARTED
+**Priority / effort / status:** P0 / 6h / COMPLETED
 
 > Daily note: First full implementation day.
 
@@ -25,7 +25,7 @@ Make the ASR request/response language behavior consistent with the Flutter clie
 | Module | M02 ASR |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -180,3 +180,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-02` — Language hint normalization, detected-language reporting, and Unicode digit/currency transcript normalization verified with focused tests.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: services/asr-service/routers/transcribe.py, services/asr-service/core/whisper_engine.py, services/asr-service/core/normalize.py, services/asr-service/tests
+- Tests executed and exact results: python -m pytest tests -q from services/asr-service -> 36 passed, 1 warning in 1.27s.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No failure; normalization preserves non-currency words and shop facts.
+- New findings or decisions needed: Supported hints remain en/hi/mr; unknown detected languages are reported honestly rather than replaced by the request hint.
+- Blockers and affected tasks/owners: B-005 for live Hindi/Marathi audio quality measurement.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-017 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-03 NLP live/fallback audit and structured invalid fields.

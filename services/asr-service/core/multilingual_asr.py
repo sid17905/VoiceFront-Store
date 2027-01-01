@@ -1,24 +1,26 @@
-"""
-services/asr-service/core/multilingual_asr.py
+"""Documented extension points for multilingual ASR.
 
-Phase 4 Multilingual Voice Pipeline & Indic Language Support (Hindi, Marathi, Tamil, Telugu).
-Pluggable integration with IndicLID, IndicXlit, and multilingual Whisper models.
+This service supports English, Hindi and Marathi language hints for Groq
+Whisper (see whisper_engine.py). Two planned components are not implemented
+and must not be presented as working:
+
+- IndicLID (Indic language identification)
+- IndicXlit (Indic transliteration)
+
+The helpers stay as explicit seams for a later phase.
 """
 
 from __future__ import annotations
-import os
 
-SUPPORTED_INDIC_LANGUAGES = ["hi", "mr", "ta", "te", "en"]
+SUPPORTED_INDIC_LANGUAGES = ["hi", "mr", "en"]
+DEFERRED_COMPONENTS = ("IndicLID", "IndicXlit")
 
-def detect_language(audio_sample: bytes) -> str:
-    """
-    Pluggable Indic Language Identification (IndicLID) stub.
-    Defaults to Hindi or English for robust speech acquisition.
-    """
-    return os.getenv("DEFAULT_ASR_LANGUAGE", "hi")
+
+def detect_language(audio_sample: bytes) -> None:
+    """IndicLID is not implemented; callers must pass an explicit hint."""
+    raise NotImplementedError("IndicLID language detection is not implemented")
+
 
 def transliterate_text(text: str, source_lang: str, target_lang: str = "en") -> str:
-    """
-    Indic Transliteration (IndicXlit) integration stub.
-    """
+    """IndicXlit transliteration is not implemented; text is unchanged."""
     return text

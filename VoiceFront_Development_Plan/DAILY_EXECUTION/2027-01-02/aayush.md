@@ -4,7 +4,7 @@
 **Phase:** Phase 3 - Hardening and Integration Increment 2  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-09` — Voice pipeline integration support and transcript-to-spec verification  
-**Priority / effort / status:** P0 / 6h / NOT STARTED
+**Priority / effort / status:** P0 / 6h / COMPLETED
 
 > Daily note: No holiday was confirmed; keep coordination light and prioritize verification.
 
@@ -25,7 +25,7 @@ Verify the ASR-to-NLP handoff used by the Flutter voice flow and resolve backend
 | Module | M09 Integration |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -181,3 +181,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-09` — Added and ran voice pipeline contract tests: multipart audio_file field, language alias normalization, simulator transcript handoff into NLP transcript field -> fallback spec, and live failure 503 with no fabricated transcript; no Flutter files edited.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: tests/contract/test_voice_pipeline.py, services/asr-service/routers/transcribe.py, services/asr-service/core/whisper_engine.py, services/nlp-service/routers/extract.py
+- Tests executed and exact results: Voice contract suites -> 9 passed, 1 warning in 2.02s; ASR suite -> 36 passed, 1 warning in 1.27s; NLP suite -> 17 passed, 1 warning in 1.15s.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No failure; backend handoff matches the documented client payload shape.
+- New findings or decisions needed: Client-side issues do not require edits in this task; the Flutter timeout values align with server deadlines.
+- Blockers and affected tasks/owners: B-005 for a real recorded sample; no Android device/live audio available.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-017 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-10 repeated latency and timeout consistency measurement.

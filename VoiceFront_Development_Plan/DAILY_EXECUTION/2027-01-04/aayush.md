@@ -4,7 +4,7 @@
 **Phase:** Phase 3 - Hardening and Integration Increment 2  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-10` — Voice/NLP latency and fallback path measurement  
-**Priority / effort / status:** P1 / 6h / NOT STARTED
+**Priority / effort / status:** P1 / 6h / COMPLETED
 
 > Daily note: Saturday focused on browser E2E, security regression and latency.
 
@@ -25,7 +25,7 @@ Measure service latency for deterministic paths and document live-path prerequis
 | Module | M09 Performance |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -182,3 +182,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-10` — Ran 30 repetitions of fallback extraction (450 direct calls per locale), normalization and in-process endpoint timings; audited client/server timeouts and recorded live-path blockers.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: scripts/measure_voice_latency.py, docs/results.md, VoiceFront_Development_Plan/TRACKING/PROGRESS_TRACKER.md
+- Tests executed and exact results: Latency script exit 0; direct en median 0.1303 ms, p95 0.3019 ms, max 332.492 ms; hi median 0.156 ms, p95 0.3669 ms, max 0.7382 ms; mr median 0.161 ms, p95 0.3686 ms, max 0.6879 ms; in-process endpoint medians (ms): en 5.1017, hi 6.3185, mr 5.7365; timeout audit PASS.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No failure; measurements are reproducible offline fallback timings, not guarantees.
+- New findings or decisions needed: NLP timeout 25 s server / 30 s client; ASR 25 s upstream / 45 s server / 50 s client; normalization median 0.0092 ms (90 runs).
+- Blockers and affected tasks/owners: B-005 blocks live network latency measurement.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-017 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-11 resolve carried defects and update service notes.
