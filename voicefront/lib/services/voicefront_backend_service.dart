@@ -365,8 +365,20 @@ class VoiceFrontBackendService {
       headers: {if (key.isNotEmpty) 'X-API-Key': key},
       timeout: const Duration(seconds: 190),
     );
-    final liveUrl = _decode(response)['live_url'];
-    final uri = liveUrl is String ? Uri.tryParse(liveUrl) : null;
+    final liveUrl = publishedUrl(version, _decode(response)['live_url']);
+    if (liveUrl == null) {
+      throw const BackendException(
+        502,
+        errorCode: 'INVALID_RESPONSE',
+        message: 'The publish URL did not match the requested version.',
+      );
+    }
+    return liveUrl;
+  }
+
+  // Restored history must satisfy the same version contract as a fresh reply.
+  static String? publishedUrl(String version, Object? value) {
+    final uri = value is String ? Uri.tryParse(value) : null;
     if (uri == null ||
         uri.scheme != 'https' ||
         uri.host.isEmpty ||
@@ -374,11 +386,7 @@ class VoiceFrontBackendService {
         uri.hasQuery ||
         uri.hasFragment ||
         uri.path != '/storefronts/$version/index.html') {
-      throw const BackendException(
-        502,
-        errorCode: 'INVALID_RESPONSE',
-        message: 'The publish URL did not match the requested version.',
-      );
+      return null;
     }
     return uri.toString();
   }

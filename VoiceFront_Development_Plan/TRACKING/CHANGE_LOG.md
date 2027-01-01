@@ -181,6 +181,8 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2027-01-01 | Dhiren | Evidence | `DHI-09` / 2027-01-02 | IN PROGRESS | COMPLETED | F1 green and 59 Flutter tests passed. Added 16 accessibility cases and checked three locales in Chrome with mock HTTP. The January 2 sheet records the measured targets, focus order, validation and device limits. |
 | 2027-01-01 | Dhiren | Status | `DHI-10` / 2027-01-04 | NOT STARTED | IN PROGRESS | Merged `origin/main` (`cb2ebfa`) into local `Dhiren` at `38a8532`. Checking Android recorder behavior, platform limits and Flutter regression after DHI-05, DHI-07 and SID-10. |
 | 2027-01-01 | Dhiren | Evidence | `DHI-10` / 2027-01-04 | IN PROGRESS | COMPLETED | F1 green, 69 Flutter tests passed and web built. Fixed interrupted recording and transcript overwrite. Chrome preserved typed text with no audio request. Android-only recording remains unverified on hardware under B-018. See the January 4 sheet. |
+| 2027-01-01 | Dhiren | Status | `DHI-11` / 2027-01-05 | NOT STARTED | IN PROGRESS | DHI-08 through DHI-10 passed the available checks at `6f324e6`. Reviewing saved drafts, version history, layout parity and downstream effects of the reported extraction errors. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-11` / 2027-01-05 | IN PROGRESS | COMPLETED | F1 and eight layout verifiers green. Flutter 73, root layout 49 and service layout 11 passed. Fixed warning retention, grouped price entry, workspace recovery, saved links, component prices, descriptions and anchors. See January 5 for upstream BUG-001 and BUG-002. |
 
 ## Change Entry Template
 

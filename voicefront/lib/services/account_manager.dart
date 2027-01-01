@@ -41,16 +41,17 @@ class StorefrontVersion {
       throw const FormatException('Invalid saved version');
     }
     final report = data['report'];
+    final id = data['id'] as String;
     final invalid =
         data['auditFailed'] == true ||
         (report != null && !AuditResult.validReport(report));
     return StorefrontVersion(
-      id: data['id'] as String,
+      id: id,
       html: data['html'] as String,
       spec: spec as Map<String, dynamic>,
       locale: data['locale'] as String,
       report: invalid ? null : report as Map<String, dynamic>?,
-      url: data['url'] is String ? data['url'] as String : null,
+      url: VoiceFrontBackendService.publishedUrl(id, data['url']),
     )..auditFailed = invalid;
   }
 
@@ -100,8 +101,13 @@ class DraftStore {
   Future<Map<String, dynamic>> load() async {
     await _writes;
     final file = await _file();
-    if (!await file.exists()) return {};
-    final data = jsonDecode(await file.readAsString());
+    // A first save can be interrupted after flushing but before the rename.
+    // Always prefer a committed workspace over a pending replacement.
+    final pending = File('${file.path}.tmp');
+    final exists = await Future.wait([file.exists(), pending.exists()]);
+    if (!exists[0] && !exists[1]) return {};
+    final source = exists[0] ? file : pending;
+    final data = jsonDecode(await source.readAsString());
     if (data is! Map<String, dynamic>) {
       throw const FormatException('Invalid workspace');
     }

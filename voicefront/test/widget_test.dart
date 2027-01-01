@@ -601,6 +601,132 @@ void _accessibilityTests() {
 }
 
 void _draftTests() {
+  testWidgets(
+    'draft recovery keeps unrelated warnings through restart and a failed render',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(720, 1500));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final storage = _Workspace({
+        'draft': {
+          'shop_name': '',
+          'category': 'electronics',
+          'products': [
+            {'name': 'Duplicate'},
+            {'name': 'Laptop', 'price': 54},
+          ],
+        },
+        'issues': [
+          'shop_name',
+          'products.0.name',
+          'products[1].price',
+          'contact.phone',
+        ],
+        'versions': [
+          StorefrontVersion.fromJson({
+            ..._stored('old', _pass),
+            'url': 'https://example.org/storefronts/old/index.html',
+          }).toJson(),
+        ],
+      });
+      final original = jsonEncode(storage.data['versions']);
+      await _openChat(tester, storage);
+      await _tap(tester, 'Review shop details');
+      await tester.tap(find.byTooltip('Remove').first);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Item 1 · Price'), findsOneWidget);
+      await _tap(tester, 'Save draft');
+      expect(storage.data['issues'], [
+        'shop_name',
+        'products.0.price',
+        'contact.phone',
+      ]);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _openChat(tester, storage);
+      await _tap(tester, 'Review shop details');
+      expect(find.textContaining('Item 1 · Price'), findsOneWidget);
+      await tester.enterText(_field('shop_name'), 'Rahul Electronics');
+      await _tap(tester, 'Save draft');
+      expect(storage.data['issues'], ['products.0.price', 'contact.phone']);
+      final failedRequests = <String>[];
+      await http.runWithClient(
+        () async {
+          await _tap(tester, 'Review shop details');
+          await _tap(tester, 'Generate preview');
+        },
+        () => MockClient((request) async {
+          failedRequests.add(request.url.path);
+          return _json({}, status: 503);
+        }),
+      );
+      expect(failedRequests, ['/v1/layout/generate']);
+      expect(storage.data['issues'], ['products.0.price', 'contact.phone']);
+      expect(jsonEncode(storage.data['versions']), original);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _openChat(tester, storage);
+      final ports = <int>[];
+      await http.runWithClient(
+        () async {
+          await _tap(tester, 'Review shop details');
+          expect(find.textContaining('Item 1 · Price'), findsOneWidget);
+          await tester.enterText(_field('price'), '५४,९९०');
+          await _tap(tester, 'Generate preview');
+        },
+        () => MockClient((request) async {
+          ports.add(request.url.port);
+          if (request.url.port == 8004) {
+            return _json({'status': 'PASSED', 'qa_report': _pass});
+          }
+          return _json({'html': '<main>Laptop</main>'}, version: 'fixed');
+        }),
+      );
+      expect(ports, [8003, 8004]);
+      expect(storage.data['issues'], ['contact.phone']);
+      expect(storage.data['draft']['products'].single['price'], 54990);
+      final versions = storage.data['versions'] as List;
+      expect(versions.first['spec'], storage.data['draft']);
+      expect(versions.first['id'], 'fixed');
+      expect(versions.first['report'], _pass);
+      expect(jsonEncode(versions.skip(1).toList()), original);
+    },
+  );
+
+  testWidgets(
+    'draft recovery parses grouped amounts and preserves text prices',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(720, 1550));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final storage = _Workspace({
+        'draft': {
+          'shop_name': 'Shop',
+          'category': 'electronics',
+          'products': [
+            for (var i = 0; i < 4; i++) {'name': 'Item $i'},
+          ],
+        },
+      });
+      await _openChat(tester, storage);
+      await _tap(tester, 'Review shop details');
+      for (final (index, value) in [
+        '3,499',
+        '१,२३,४५६.५०',
+        '10,50',
+        'Market rate',
+      ].indexed) {
+        await tester.enterText(_field('price').at(index), value);
+      }
+      await _tap(tester, 'Save draft');
+      final products = storage.data['draft']['products'] as List;
+      expect(products.map((p) => p['price']), [
+        3499,
+        123456.5,
+        '10,50',
+        'Market rate',
+      ]);
+    },
+  );
+
   for (final locale in languages.keys) {
     testWidgets('review issues and generate a corrected $locale page', (
       tester,
@@ -813,6 +939,52 @@ void _draftTests() {
 }
 
 void _versionTests() {
+  test(
+    'draft recovery discards mismatched links without losing saved versions',
+    () {
+      const live = 'https://example.org/storefronts/first/index.html';
+      for (final value in [
+        live,
+        'https://example.org/storefronts/other/index.html',
+        'http://example.org/storefronts/first/index.html',
+        '$live?extra=1',
+        '$live#fragment',
+        'https://example.org/',
+        42,
+      ]) {
+        final restored = StorefrontVersion.fromJson({
+          ..._stored('first', _pass),
+          'url': value,
+        });
+        expect(restored.id, 'first');
+        expect(restored.html, '<main>first</main>');
+        expect(restored.passed, isTrue);
+        expect(restored.url, value == live ? live : isNull);
+        expect(restored.toJson()['url'], restored.url);
+      }
+    },
+  );
+
+  test('draft recovery reads a flushed first save and prefers the committed workspace', () async {
+    final dir = await Directory.systemTemp.createTemp(
+      'voicefront-interrupted-',
+    );
+    addTearDown(() => dir.delete(recursive: true));
+    final pending = File('${dir.path}/voicefront-workspace.json.tmp');
+    final first = {
+      'issues': ['contact.phone'],
+      'versions': [_stored('first')],
+    };
+    final store = DraftStore(directory: dir);
+    await pending.writeAsString('{');
+    await expectLater(store.load(), throwsFormatException);
+    await pending.writeAsString(jsonEncode(first), flush: true);
+    expect(await store.load(), first);
+    await store.save(first);
+    await pending.writeAsString('{"versions": []}');
+    expect(await DraftStore(directory: dir).load(), first);
+  });
+
   testWidgets(
     'audit and repair keep separate reports and publish only the passing ID',
     (tester) async {

@@ -6,10 +6,11 @@ import '../services/copy.dart';
 import 'chat_screen.dart' show languages;
 
 class DraftEdit {
-  const DraftEdit(this.spec, this.locale, this.generate);
+  const DraftEdit(this.spec, this.locale, this.generate, this.issues);
   final Map<String, dynamic> spec;
   final String locale;
   final bool generate;
+  final List<String> issues;
 }
 
 class DraftScreen extends StatefulWidget {
@@ -41,6 +42,7 @@ class _DraftScreenState extends State<DraftScreen> {
   bool _showErrors = false;
   late final Map<String, dynamic> _spec;
   late final List<Map<String, dynamic>> _products;
+  late final List<Map<String, dynamic>> _originalRows;
   late final Map<String, dynamic> _location;
   late final Map<String, dynamic> _contact;
   late String _locale;
@@ -53,6 +55,7 @@ class _DraftScreenState extends State<DraftScreen> {
     super.initState();
     _spec = jsonDecode(jsonEncode(widget.spec)) as Map<String, dynamic>;
     _products = (_spec['products'] as List? ?? []).cast<Map<String, dynamic>>();
+    _originalRows = _products.toList(growable: false);
     _location = _spec['location'] as Map<String, dynamic>? ?? {};
     _contact = _spec['contact'] as Map<String, dynamic>? ?? {};
     _hours = (_spec['hours'] as List? ?? []).join('\n');
@@ -91,7 +94,44 @@ class _DraftScreenState extends State<DraftScreen> {
         .toList();
     _spec['location'] = _location;
     _spec['contact'] = _contact;
-    Navigator.pop(context, DraftEdit(_spec, _locale, generate));
+    Navigator.pop(
+      context,
+      DraftEdit(_spec, _locale, generate, _remainingIssues),
+    );
+  }
+
+  List<String> get _remainingIssues =>
+      widget.issues.map(_remainingIssue).whereType<String>().toList();
+
+  // Only an edit to the flagged value resolves its warning. Keep broader
+  // catalog warnings and follow individual products across row removal.
+  String? _remainingIssue(String issue) {
+    final fields = _issuePath(issue);
+    var before = widget.spec;
+    var after = _spec;
+    if (fields.length == 3 && fields.first == 'products') {
+      final index = int.tryParse(fields[1]);
+      if (index == null || index < 0 || index >= _originalRows.length) {
+        return issue;
+      }
+      after = _originalRows[index];
+      final newIndex = _products.indexOf(after);
+      if (newIndex == -1) return null;
+      before = widget.spec['products'][index] as Map<String, dynamic>;
+      if (index != newIndex) issue = 'products.$newIndex.${fields.last}';
+    } else if (fields.length == 2 &&
+        (fields.first == 'contact' || fields.first == 'location')) {
+      before = widget.spec[fields.first] as Map<String, dynamic>? ?? {};
+      after = fields.first == 'contact' ? _contact : _location;
+    } else if (fields.length != 1) {
+      return issue;
+    }
+    final value = after[fields.last];
+    if (value != before[fields.last] &&
+        (value is num || value is String && value.trim().isNotEmpty)) {
+      return null;
+    }
+    return issue;
   }
 
   TextFormField _field(
@@ -123,8 +163,11 @@ class _DraftScreenState extends State<DraftScreen> {
     },
   );
 
+  List<String> _issuePath(String issue) =>
+      issue.replaceAll('[', '.').replaceAll(']', '').split('.');
+
   String _issueLabel(String issue) {
-    final fields = issue.replaceAll('[', '.').replaceAll(']', '').split('.');
+    final fields = _issuePath(issue);
     if (fields.first == 'products' && fields.length > 1) {
       final index = int.tryParse(fields[1]);
       final label = switch (fields.last) {
@@ -160,6 +203,12 @@ class _DraftScreenState extends State<DraftScreen> {
     ),
   );
 
+  // Accept Western and Indian grouping without treating ambiguous text
+  // prices (e.g. "10,50" or "Market rate") as a different amount.
+  static final _groupedPrice = RegExp(
+    r'^(?:\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d+)?$',
+  );
+
   @override
   Widget build(BuildContext context) {
     final error = _showErrors ? _validationError : null;
@@ -185,15 +234,16 @@ class _DraftScreenState extends State<DraftScreen> {
   }
 
   Widget _fields() {
+    final issues = _remainingIssues;
     final category = categories.contains(_spec['category'])
         ? _spec['category'] as String
         : null;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (widget.issues.isNotEmpty)
+        if (issues.isNotEmpty)
           Text(
-            '${copy.text('issues')}\n${widget.issues.map(_issueLabel).toSet().join(', ')}',
+            '${copy.text('issues')}\n${issues.map(_issueLabel).toSet().join(', ')}',
           ),
         _field(
           'shop_name',
@@ -275,7 +325,11 @@ class _DraftScreenState extends State<DraftScreen> {
       item['price'],
       (value) {
         final normalized = _number(value);
-        final number = num.tryParse(normalized);
+        final number = num.tryParse(
+          _groupedPrice.hasMatch(normalized)
+              ? normalized.replaceAll(',', '')
+              : normalized,
+        );
         item['price'] = value.isEmpty
             ? null
             : number != null && number.isFinite

@@ -343,7 +343,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     setState(() {
       _draft = result.spec;
       _pageLanguage = result.locale;
-      _issues = result.generate ? [] : issues;
+      _issues = result.issues;
     });
     await _save();
     if (mounted && result.generate) await _render();
