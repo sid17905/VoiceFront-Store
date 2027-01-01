@@ -4,7 +4,7 @@
 **Phase:** Phase 1 - Contracts and Core Stabilization  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-03` — Live extraction audit and structured invalid fields  
-**Priority / effort / status:** P0 / 6h / NOT STARTED
+**Priority / effort / status:** P0 / 6h / COMPLETED
 
 > Daily note: No holiday was confirmed; treat as a working day with a compressed integration window.
 
@@ -25,7 +25,7 @@ Verify live and fallback extraction behavior, retry logic and limited correction
 | Module | M03 NLP |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -183,3 +183,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-03` — Audited NLP extraction flow: structured invalid_fields as {field, reason}, shared Groq client only, schema validation, grounding checks and correction retry; explicit timeout fallback added.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: services/nlp-service/core/schema_builder.py, services/nlp-service/core/schema_validator.py, services/nlp-service/routers/extract.py, services/nlp-service/tests
+- Tests executed and exact results: python -m pytest tests -q from services/nlp-service -> 17 passed, 1 warning in 1.15s; gold extraction -> 7 passed, 1 warning in 1.06s; I-A5: PASS no direct Groq access (0 hits, allowed 0).
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No test failed; timeout now has a labelled fallback reason instead of silently breaking.
+- New findings or decisions needed: The shared Groq client is the only Groq call path; malformed and ungrounded outputs are retried/flagged without weakening thresholds.
+- Blockers and affected tasks/owners: B-005 prevents live Groq extraction comparison.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-009 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-04 edge-case tests and evaluation baseline.

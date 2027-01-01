@@ -4,7 +4,7 @@
 **Phase:** Phase 2 - Feature Completion and Integration Increment 1  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-05` — Multilingual normalization, simulator and explicit failure behavior  
-**Priority / effort / status:** P1 / 6h / NOT STARTED
+**Priority / effort / status:** P1 / 6h / COMPLETED
 
 > Daily note: Begin cross-module integration.
 
@@ -25,7 +25,7 @@ Complete only the multilingual ASR behavior that can be supported honestly by th
 | Module | M02 ASR |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -181,3 +181,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-05` — Confirmed deterministic Unicode digit/currency normalization without inventing facts; kept simulator explicit with warning/mode; mapped ASR upstream timeouts to 503; documented IndicLID/IndicXlit as deferred.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: services/asr-service/core/normalize.py, services/asr-service/core/multilingual_asr.py, services/asr-service/core/language_detect.py, services/asr-service/core/whisper_engine.py, services/asr-service/routers/transcribe.py, services/asr-service/tests
+- Tests executed and exact results: ASR suite -> 36 passed, 1 warning in 1.27s.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No failure; timeout path now returns ASR_UPSTREAM_UNAVAILABLE with a timeout message and no fabricated transcript.
+- New findings or decisions needed: Upstream call timeout is 25 s, server transcription timeout is 45 s; Flutter client timeout is 50 s (client exceeds server).
+- Blockers and affected tasks/owners: B-005 for live audio and language-quality checks; deferred components remain explicitly out of scope.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-009 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-06 fallback multilingual extraction and fixture evaluation.

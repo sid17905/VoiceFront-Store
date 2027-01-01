@@ -4,7 +4,7 @@
 **Phase:** Phase 2 - Feature Completion and Integration Increment 1  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-06` — Fallback multilingual extraction and fixture evaluation  
-**Priority / effort / status:** P0 / 6h / NOT STARTED
+**Priority / effort / status:** P0 / 6h / COMPLETED
 
 > Daily note: Continue multilingual, persistence-decision and client work.
 
@@ -25,7 +25,7 @@ Verify fallback extraction for English, Hindi and Marathi text briefs and correc
 | Module | M03 NLP |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -183,3 +183,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-06` — Ran all 45 multilingual fixtures in deterministic fallback; fixed Hindi/Marathi tailoring/service category ordering so service terms are checked before apparel terms; verified all field checks.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: services/nlp-service/core/schema_builder.py, services/nlp-service/tests/integration/test_multilingual_fallback.py, scripts/evaluate_multilingual.py
+- Tests executed and exact results: NLP suite -> 17 passed, 1 warning in 1.15s; gold -> 7 passed, 1 warning in 1.06s; multilingual -> development 30/30 (en 10/10, hi 10/10, mr 10/10); holdout 15/15 (en 5/5, hi 5/5, mr 5/5); combined 45/45.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: Fixed the prior hi-services-2 category defect; no remaining fixture failure.
+- New findings or decisions needed: Gold metrics: schema validity 0.900, shop 1.000, category 1.000, product recall 1.000, price 1.000.
+- Blockers and affected tasks/owners: B-005 for live audio/transcription quality.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-009 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-07 audio/text benchmark harness and honest measurement.

@@ -47,6 +47,21 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2026-12-24 | Siddhesh | Finding / Dependency | `SID-03`, `D-13` | Unspecified | Compatibility-only, ignored | `shop_id` remains in request models for backward compatibility. Removing it or implementing persistence still requires the human sign-off required by D-13; no persistence is claimed. |
 | 2026-12-24 | Siddhesh | Status / Evidence | `DHI-02` | `NOT STARTED` | `COMPLETED` | Flutter backend calls now enforce supported locales and validate service response/error shapes, layout version headers, QA repair pairing, and publish URLs. Added `backend_contract_test.dart`; `flutter analyze --no-pub` reported no issues and all 8 Flutter tests passed. |
 
+## Aayush AAY-03 to AAY-12 Implementation Evidence — 2026-12-31
+
+| Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |
+|---|---|---|---|---|---|---|
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-03` (2026-12-26, Aayush) | `NOT STARTED` | `COMPLETED` | Structured `invalid_fields`, retry/grounding checks and shared Groq client audit verified; NLP suite 17 passed, 1 warning in 1.15s; I-A5 PASS. |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-04` (2026-12-28, Aayush) | `NOT STARTED` | `COMPLETED` | Edge-case tests and explicit offline evaluator prerequisites added; development 30/30, holdout 15/15 usable in fallback. |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-05` (2026-12-29, Aayush) | `NOT STARTED` | `COMPLETED` | Normalization, explicit simulator warning/mode and ASR fail-closed timeout mapping verified; ASR suite 36 passed, 1 warning in 1.27s; IndicLID/IndicXlit documented deferred. |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-06` (2026-12-30, Aayush) | `NOT STARTED` | `COMPLETED` | Fixed Hindi/Marathi services category ordering; all 45/45 multilingual fixtures usable in fallback; gold thresholds pass. |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-07` (2026-12-31, Aayush) | `NOT STARTED` | `COMPLETED` | Added offline voice-pipeline benchmark; gold n=10 and multilingual n=45 measured; audio/WER explicitly BLOCKED by B-005 (no fabricated WER). |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-08` (2027-01-01, Aayush) | `NOT STARTED` | `COMPLETED` | Added ASR oversized-body 413 and upstream-timeout 503 tests plus NLP timeout fallback test; ASR 36 passed, 1 warning in 1.27s; NLP 17 passed, 1 warning in 1.15s; live comparison blocked B-005. |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-09` (2027-01-02, Aayush) | `NOT STARTED` | `COMPLETED` | Added voice contract tests (9 passed, 1 warning in 2.02s); multipart language normalization, simulator transcript to NLP fallback, and live 503 no-fabrication path verified; no Flutter files edited. |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-10` (2027-01-04, Aayush) | `NOT STARTED` | `COMPLETED` | Added repeated latency script (30 repetitions); timeout audit PASS (NLP 25/30 s, ASR 25/45/50 s); live latency blocked B-005. |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-11` (2027-01-05, Aayush) | `NOT STARTED` | `COMPLETED` | Resolved carried category/timeout/size-cap defects; updated results and architecture service notes; all Aayush suites pass. |
+| 2026-12-31 | Aayush | Status / Evidence | `AAY-12` (2027-01-06, Aayush) | `NOT STARTED` | `COMPLETED` | Final regression: ASR 36 passed, 1 warning in 1.27s; NLP 17 passed, 1 warning in 1.15s; voice 9 passed, 1 warning in 2.02s; gold thresholds pass; live rehearsal blocked B-005/B-009; no unverified live claim. |
+
 ## Change Entry Template
 
 | Date | Changed by | Type | Task/date/owner affected | Previous value | New value | Reason/evidence |

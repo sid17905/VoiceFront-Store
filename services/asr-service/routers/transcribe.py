@@ -59,7 +59,13 @@ async def transcribe_audio_endpoint(
             detail={"error_code": "ASR_UNSUPPORTED_FORMAT", "message": str(exc)},
         )
 
-    content = await audio_file.read()
+    content = await audio_file.read(MAX_FILE_SIZE_BYTES + 1)
+    if len(content) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail={"error_code": "ASR_FILE_TOO_LARGE",
+                    "message": f"audio exceeds {MAX_FILE_SIZE_BYTES} bytes"},
+        )
     try:
         validate_audio_content(content)
     except InvalidAudio as exc:

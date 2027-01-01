@@ -103,6 +103,12 @@ def _heuristic_fallback_extractor(prompt: str) -> dict[str, Any]:
     category = "services"
     if any(w in prompt_lower for w in ["food", "restaurant", "cafe", "pizza", "burger", "biryani", "bakery", "kitchen", "coffee", "sweet", "बेकरी", "खाद्य", "खाणावळ", "रसोई", "भोजनालय"]):
         category = "food"
+    elif any(w in prompt_lower for w in (
+        "plumbing", "repair", "tailor", "alteration", "training", "fitness",
+        "installation", "सिलाई", "मरम्मत", "दुरुस्ती", "शिलाई", "नळ", "प्रशिक्षण",
+        "व्यायाम",
+    )):
+        category = "services"
     elif any(w in prompt_lower for w in ["cloth", "apparel", "wear", "shirt", "dress", "boutique", "fashion", "saree", "garment", "कपड़", "कपडे", "वस्त्र", "बुटीक"]):
         category = "apparel"
     elif any(w in prompt_lower for w in ["electronic", "mobile", "laptop", "gadget", "charger", "tv", "इलेक्ट्रॉनिक्स", "मोबाइल", "मोबाईल"]):
@@ -166,7 +172,8 @@ def _heuristic_fallback_extractor(prompt: str) -> dict[str, Any]:
     STOP_PREFIX = ("and", "we", "our", "with", "selling", "sells", "sell",
                    "open", "call", "contact", "whatsapp", "located", "near",
                    "in", "at", "for", "store", "shop", "the", "a", "an")
-    BLOCK = {"we", "our", "call", "contact", "open", "located"}
+    BLOCK = {"we", "our", "call", "contact", "open", "located",
+             "price", "cost", "rupees", "rs", "inr"}
 
     seen: set[str] = set()
 
@@ -293,6 +300,7 @@ async def extract_storefront_spec(
             valid = False
             invalid.append({"field": "products", "reason": "no priced product found"})
         if reason:
+            valid = False
             invalid.append({"field": "llm", "reason": reason})
         return spec, valid, invalid
 
@@ -311,9 +319,11 @@ async def extract_storefront_spec(
 
     deadline = time.monotonic() + EXTRACTION_TIMEOUT_SECONDS
     last_result = None
+    timed_out = False
     for attempt in range(2):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
+            timed_out = True
             break
         started = time.monotonic()
         try:
@@ -346,14 +356,23 @@ async def extract_storefront_spec(
             fields = ", ".join(issue["field"] for issue in errors)
             messages.append({"role": "assistant", "content": raw_text})
             messages.append({"role": "user", "content": f"Correct these fields using only the brief: {fields}."})
-        except (APIConnectionError, APITimeoutError, RateLimitError) as exc:
+        except APITimeoutError:
+            timed_out = True
+            logger.info("NLP attempt=%d error=timeout", attempt + 1)
+            break
+        except (APIConnectionError, RateLimitError) as exc:
             logger.info("NLP attempt=%d error=%s", attempt + 1, type(exc).__name__)
-        except TimeoutError:
+        except (asyncio.TimeoutError, TimeoutError):
+            timed_out = True
+            logger.info("NLP attempt=%d error=timeout", attempt + 1)
             break
         except Exception as exc:
             logger.warning("NLP upstream error=%s", type(exc).__name__)
             break
 
+    if timed_out:
+        logger.info("NLP mode=fallback reason=timeout")
+        return _fallback("live extraction timed out")
     if last_result is not None:
         return last_result
     logger.info("NLP mode=fallback reason=upstream")

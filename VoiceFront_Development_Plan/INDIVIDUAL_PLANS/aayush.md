@@ -16,18 +16,18 @@
 
 | Date | Task ID | Task | Priority | Effort | Status |
 |---|---|---|---|---|---|
-| Thursday, 24 December 2026 | `AAY-01` | ASR baseline, validation checks and mode audit | P0 | 2h | NOT STARTED |
-| Friday, 25 December 2026 | `AAY-02` | Align language selection, detected-language reporting and normalization | P0 | 6h | NOT STARTED |
-| Saturday, 26 December 2026 | `AAY-03` | Live extraction audit and structured invalid fields | P0 | 6h | NOT STARTED |
-| Monday, 28 December 2026 | `AAY-04` | NLP edge-case tests and evaluation dataset baseline | P1 | 6h | NOT STARTED |
-| Tuesday, 29 December 2026 | `AAY-05` | Multilingual normalization, simulator and explicit failure behavior | P1 | 6h | NOT STARTED |
-| Wednesday, 30 December 2026 | `AAY-06` | Fallback multilingual extraction and fixture evaluation | P0 | 6h | NOT STARTED |
-| Thursday, 31 December 2026 | `AAY-07` | Audio/text benchmark harness and honest measurement | P0 | 7h | NOT STARTED |
-| Friday, 1 January 2027 | `AAY-08` | ASR error scenarios and NLP live/fallback measurement | P1 | 6h | NOT STARTED |
-| Saturday, 2 January 2027 | `AAY-09` | Voice pipeline integration support and transcript-to-spec verification | P0 | 6h | NOT STARTED |
-| Monday, 4 January 2027 | `AAY-10` | Voice/NLP latency and fallback path measurement | P1 | 6h | NOT STARTED |
-| Tuesday, 5 January 2027 | `AAY-11` | Resolve carried ASR/NLP defects and update service notes | P0 | 7h | NOT STARTED |
-| Wednesday, 6 January 2027 | `AAY-12` | Final ASR/NLP regression and voice rehearsal support | P0 | 6h | NOT STARTED |
+| Thursday, 24 December 2026 | `AAY-01` | ASR baseline, validation checks and mode audit | P0 | 2h | COMPLETED |
+| Friday, 25 December 2026 | `AAY-02` | Align language selection, detected-language reporting and normalization | P0 | 6h | COMPLETED |
+| Saturday, 26 December 2026 | `AAY-03` | Live extraction audit and structured invalid fields | P0 | 6h | COMPLETED |
+| Monday, 28 December 2026 | `AAY-04` | NLP edge-case tests and evaluation dataset baseline | P1 | 6h | COMPLETED |
+| Tuesday, 29 December 2026 | `AAY-05` | Multilingual normalization, simulator and explicit failure behavior | P1 | 6h | COMPLETED |
+| Wednesday, 30 December 2026 | `AAY-06` | Fallback multilingual extraction and fixture evaluation | P0 | 6h | COMPLETED |
+| Thursday, 31 December 2026 | `AAY-07` | Audio/text benchmark harness and honest measurement | P0 | 7h | COMPLETED |
+| Friday, 1 January 2027 | `AAY-08` | ASR error scenarios and NLP live/fallback measurement | P1 | 6h | COMPLETED |
+| Saturday, 2 January 2027 | `AAY-09` | Voice pipeline integration support and transcript-to-spec verification | P0 | 6h | COMPLETED |
+| Monday, 4 January 2027 | `AAY-10` | Voice/NLP latency and fallback path measurement | P1 | 6h | COMPLETED |
+| Tuesday, 5 January 2027 | `AAY-11` | Resolve carried ASR/NLP defects and update service notes | P0 | 7h | COMPLETED |
+| Wednesday, 6 January 2027 | `AAY-12` | Final ASR/NLP regression and voice rehearsal support | P0 | 6h | COMPLETED |
 
 ## Operating Instructions
 
@@ -58,7 +58,7 @@ Verify the current ASR service baseline and record voice-path limitations withou
 | Module | M02 ASR |
 | Priority | P0 |
 | Estimated effort | 2h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -236,7 +236,7 @@ Make the ASR request/response language behavior consistent with the Flutter clie
 | Module | M02 ASR |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -413,7 +413,7 @@ Verify live and fallback extraction behavior, retry logic and limited correction
 | Module | M03 NLP |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -593,7 +593,7 @@ Make extraction behavior measurable and protect failure paths before integration
 | Module | M03 NLP |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -771,7 +771,7 @@ Complete only the multilingual ASR behavior that can be supported honestly by th
 | Module | M02 ASR |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -949,7 +949,7 @@ Verify fallback extraction for English, Hindi and Marathi text briefs and correc
 | Module | M03 NLP |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -1129,7 +1129,7 @@ Run the available evaluation harnesses and record measured voice/extraction resu
 | Module | M02/M03 Evaluation |
 | Priority | P0 |
 | Estimated effort | 7h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -1311,7 +1311,7 @@ Confirm error handling and compare live versus fallback behavior when credential
 | Module | M02/M03 Verification |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -1493,7 +1493,7 @@ Verify the ASR-to-NLP handoff used by the Flutter voice flow and resolve backend
 | Module | M09 Integration |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -1671,7 +1671,7 @@ Measure service latency for deterministic paths and document live-path prerequis
 | Module | M09 Performance |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -1850,7 +1850,7 @@ Close carried voice/extraction defects and provide accurate module notes for rel
 | Module | M02/M03 Release Candidate |
 | Priority | P0 |
 | Estimated effort | 7h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -2026,7 +2026,7 @@ Provide final voice/extraction evidence and support the integrated rehearsal.
 | Module | M11 Release |
 | Priority | P0 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -2182,3 +2182,20 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+
+## Completion Evidence (through 2027-01-06)
+
+All Aayush-owned tasks `AAY-01` through `AAY-12` are completed on branch `Aayush` with the evidence below; no other owner's tasks or files were changed.
+
+- `AAY-01` / `AAY-02`: ASR baseline, mode audit, language normalization and detected-language reporting verified; ASR suite 36 passed, 1 warning in 1.27s.
+- `AAY-03`: Structured invalid fields, shared Groq client audit, grounding and correction retry verified; NLP suite 17 passed, 1 warning in 1.15s; I-A5 PASS (PASS no direct Groq access (0 hits, allowed 0)).
+- `AAY-04`: NLP edge-case tests and offline evaluator prerequisites verified; development 30/30, holdout 15/15 usable in fallback.
+- `AAY-05`: Devanagari/currency normalization, explicit simulator warning/mode and fail-closed ASR errors verified; ASR suite 36 passed, 1 warning in 1.27s; IndicLID/IndicXlit remain deferred.
+- `AAY-06`: Hindi/Marathi tailoring-service category defect fixed; all 45/45 multilingual fixtures usable in fallback; gold thresholds pass.
+- `AAY-07`: Offline benchmark script and honest measurements recorded; audio/WER status BLOCKED by B-005; no WER fabricated.
+- `AAY-08`: ASR empty/corrupt/unsupported/oversized/upstream-timeout/simulator scenarios and NLP error/timeout scenarios verified; live comparison blocked by B-005.
+- `AAY-09`: Voice pipeline contract tests pass (9 passed, 1 warning in 2.02s); multipart `audio_file`/`language` normalization, simulator transcript to NLP `transcript` fallback, and live 503 no-fabrication path verified.
+- `AAY-10`: Repeated fallback latency measurements recorded (30 repetitions; 450 direct calls/locale); timeout audit PASS; live latency blocked by B-005.
+- `AAY-11`: Carried ASR/NLP defects resolved and service notes updated in `docs/results.md` and `ARCHITECTURE_OVERVIEW.md`.
+- `AAY-12`: Final ASR/NLP regression, gold thresholds, multilingual 45/45, and voice contract checks pass; live voice rehearsal blocked B-005/B-009; no unverified live claim.

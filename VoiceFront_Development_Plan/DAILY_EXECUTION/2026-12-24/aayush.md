@@ -4,7 +4,7 @@
 **Phase:** Phase 0 - Mobilization and Baseline  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-01` — ASR baseline, validation checks and mode audit  
-**Priority / effort / status:** P0 / 2h / NOT STARTED
+**Priority / effort / status:** P0 / 2h / COMPLETED
 
 > Daily note: Kickoff and baseline day; establish evidence and blockers before feature work begins.
 
@@ -25,7 +25,7 @@ Verify the current ASR service baseline and record voice-path limitations withou
 | Module | M02 ASR |
 | Priority | P0 |
 | Estimated effort | 2h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -181,3 +181,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-01` — ASR baseline, validation checks and mode audit verified: live mode fails closed, simulator requires explicit ASR_MODE=simulator, upload format/magic-byte and 25 MB checks are covered.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: services/asr-service/main.py, services/asr-service/routers/transcribe.py, services/asr-service/core/whisper_engine.py, services/asr-service/core/validation.py, services/asr-service/tests
+- Tests executed and exact results: python -m pytest tests -q from services/asr-service -> 36 passed, 1 warning in 1.27s. Final counts include later AAY-03..12 regression tests.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No unresolved baseline failure in the Aayush-owned scope; final regression passes.
+- New findings or decisions needed: Live mode cannot return a transcript without credentials and correctly returns 503; simulator output is explicitly labelled synthetic.
+- Blockers and affected tasks/owners: B-005 (no licensed audio/live Groq quota) limits live audio verification.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-009 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-02 language behavior and normalization follow-up.

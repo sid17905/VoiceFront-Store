@@ -4,7 +4,7 @@
 **Phase:** Phase 1 - Contracts and Core Stabilization  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-04` — NLP edge-case tests and evaluation dataset baseline  
-**Priority / effort / status:** P1 / 6h / NOT STARTED
+**Priority / effort / status:** P1 / 6h / COMPLETED
 
 > Daily note: Saturday integration and verification day.
 
@@ -25,7 +25,7 @@ Make extraction behavior measurable and protect failure paths before integration
 | Module | M03 NLP |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -181,3 +181,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-04` — Added/verified NLP edge-case coverage for prompt boundaries, malformed output, upstream failure, correction retry, ungrounded facts, no-marker names and explicit timeout; added offline multilingual evaluator support and explicit audio prerequisites.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: services/nlp-service/tests/integration/test_nlp_edge_cases.py, services/nlp-service/tests/integration/test_multilingual_fallback.py, scripts/evaluate_multilingual.py, data/seed/storefront_specs/multilingual.json (read-only)
+- Tests executed and exact results: NLP suite -> 17 passed, 1 warning in 1.15s; offline evaluator -> development 30/30, holdout 15/15 usable in fallback.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No failure; fixtures were not edited to force a pass.
+- New findings or decisions needed: Evaluator now reports mode, partition, input set and explicit BLOCKED audio status when no manifest is supplied.
+- Blockers and affected tasks/owners: B-005 for licensed audio/WER.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-009 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-05 multilingual ASR normalization and explicit failure behavior.

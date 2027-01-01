@@ -156,3 +156,98 @@ def test_accepts_supported_types_in_simulator(monkeypatch, name, ctype):
              "a.webm": b"\x1a\x45\xdf\xa3" + b"\x00" * 60}[name]
     r = post(magic, name=name, ctype=ctype)
     assert r.status_code == 200
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("कपड़े की दुकान", "कपड़े की दुकान"),
+    ("INR sensor and Rupees Notebook at Rs 100", "INR sensor and Rupees Notebook at Rs 100"),
+    ("price is 299 रुपये", "price is 299 Rs"),
+    ("रुपये ५० और रु. २०", "Rs 50 और Rs 20"),
+    ("Rs. 299", "Rs 299"),
+])
+def test_normalization_preserves_non_currency_words(raw, expected):
+    from core.normalize import normalize_transcript
+
+    assert normalize_transcript(raw) == expected
+
+
+def test_simulator_warning_and_explicit_mode_are_present(monkeypatch):
+    monkeypatch.setenv("ASR_MODE", "simulator")
+    body = post(WAV).json()
+    assert body["mode"] == "simulator"
+    assert body["warning"] and "synthetic" in body["warning"].lower()
+
+
+def test_multilingual_stubs_document_deferred_components():
+    from core import multilingual_asr
+
+    assert multilingual_asr.DEFERRED_COMPONENTS == ("IndicLID", "IndicXlit")
+    with pytest.raises(NotImplementedError):
+        multilingual_asr.detect_language(b"")
+    assert multilingual_asr.transliterate_text("नमस्ते", "hi") == "नमस्ते"
+
+
+def test_language_hint_outside_scope_is_explicit_400(monkeypatch):
+    monkeypatch.setenv("ASR_MODE", "live")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    r = post(WAV, params={"language": "ta"})
+    assert r.status_code == 400
+    assert r.json()["error_code"] == "ASR_UNSUPPORTED_LANGUAGE"
+
+
+def test_live_upstream_timeout_is_explicit_503(monkeypatch):
+    import threading
+    import core.whisper_engine as whisper_engine
+
+    monkeypatch.setenv("ASR_MODE", "live")
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setattr(whisper_engine, "TRANSCRIPTION_TIMEOUT_SECONDS", 0.01)
+    monkeypatch.setattr(
+        whisper_engine,
+        "_live_call",
+        lambda *_a, **_k: (threading.Event().wait(0.05), {})[1],
+    )
+
+    r = post(WAV, params={"language": "en"})
+
+    assert r.status_code == 503
+    assert r.json()["error_code"] == "ASR_UPSTREAM_UNAVAILABLE"
+    assert "timed out" in r.json()["message"].lower()
+    assert "Tony's Pizza Kitchen" not in r.text
+
+
+def test_oversized_body_without_content_length_is_413(monkeypatch):
+    import asyncio
+    from fastapi import HTTPException
+    from starlette.requests import Request
+    import routers.transcribe as transcribe_router
+
+    class _Upload:
+        filename = "large.wav"
+        content_type = "audio/wav"
+
+        async def read(self, _size=-1):
+            return WAV + b"\x00" * 128
+
+    monkeypatch.setattr(transcribe_router, "MAX_FILE_SIZE_BYTES", 64)
+    request = Request({
+        "type": "http",
+        "method": "POST",
+        "path": "/v1/asr/transcribe",
+        "headers": [],
+        "query_string": b"",
+        "scheme": "http",
+        "server": ("testserver", 80),
+        "client": ("testclient", 123),
+    })
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(transcribe_router.transcribe_audio_endpoint(
+            request,
+            audio_file=_Upload(),
+            shop_id=None,
+            language="en",
+        ))
+
+    assert exc.value.status_code == 413
+    assert exc.value.detail["error_code"] == "ASR_FILE_TOO_LARGE"

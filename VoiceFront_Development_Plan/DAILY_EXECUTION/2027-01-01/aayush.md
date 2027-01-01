@@ -4,7 +4,7 @@
 **Phase:** Phase 2 - Feature Completion and Integration Increment 1  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-08` — ASR error scenarios and NLP live/fallback measurement  
-**Priority / effort / status:** P1 / 6h / NOT STARTED
+**Priority / effort / status:** P1 / 6h / COMPLETED
 
 > Daily note: Harden security, infrastructure and documentation before the calendar boundary.
 
@@ -25,7 +25,7 @@ Confirm error handling and compare live versus fallback behavior when credential
 | Module | M02/M03 Verification |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -185,3 +185,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-08` — Exercised empty/corrupt/unsupported/oversized/timeout/simulator ASR scenarios and NLP prompt/malformed/upstream/timeout paths; added regression tests for body-only oversize 413 and upstream timeout 503; documented unavailable live measurement.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: services/asr-service/tests/test_asr_modes.py, services/asr-service/routers/transcribe.py, services/asr-service/core/whisper_engine.py, services/nlp-service/tests/integration/test_nlp_edge_cases.py, docs/results.md, VoiceFront_Development_Plan/TRACKING/BLOCKER_LOG.md
+- Tests executed and exact results: ASR suite -> 36 passed, 1 warning in 1.27s; NLP suite -> 17 passed, 1 warning in 1.15s; focused invalid-payload and timeout endpoint tests included.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No unresolved failure; all failure paths return honest error codes without secrets or stack traces.
+- New findings or decisions needed: ASR oversized body without Content-Length returns 413 ASR_FILE_TOO_LARGE; upstream timeout returns 503 ASR_UPSTREAM_UNAVAILABLE; simulator mode is explicit.
+- Blockers and affected tasks/owners: B-005 for live Groq comparison.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-009 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-09 voice pipeline integration and transcript-to-spec verification.
