@@ -162,8 +162,8 @@ class _ChatScreenState extends State<ChatScreen> {
         _input.clear();
       });
       await _save();
-    } catch (_) {
-      if (mounted) setState(() => _notice = 'error');
+    } catch (error) {
+      if (mounted) setState(() => _notice = _requestNotice(error));
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -216,17 +216,46 @@ class _ChatScreenState extends State<ChatScreen> {
     return 'microphone';
   }
 
+  // Choose only local copy. The server message can contain private details.
+  String _requestNotice(Object error, {bool publishing = false}) {
+    if (error is! BackendException) return 'error';
+    return switch (error.errorCode) {
+      'INSECURE_API_HOST' || 'CLIENT_INVALID_API_CONFIG' => 'apiConfig',
+      'CLIENT_UNREACHABLE' => publishing ? 'publishUnknown' : 'connection',
+      'PUBLISH_NOT_CONFIGURED' || 'AUTH_NOT_CONFIGURED' => 'publishConfig',
+      'PUBLISH_BUNDLE_NOT_FOUND' || 'QA_VERSION_NOT_FOUND' => 'missingVersion',
+      'PUBLISH_QA_UNAVAILABLE' || 'PUBLISH_QA_NOT_PASSED' => 'qaRequired',
+      'PUBLISH_S3_FAILED' => 'publishUnknown',
+      'INVALID_RESPONSE' => publishing ? 'publishUnknown' : 'invalidResponse',
+      _ => switch (error.statusCode) {
+        400 || 422 => 'checkInput',
+        401 || 403 => 'keyRejected',
+        404 => publishing ? 'missingVersion' : 'apiConfig',
+        408 || 504 => publishing ? 'publishUnknown' : 'timeout',
+        409 => 'qaRequired',
+        413 => 'tooLarge',
+        429 => 'rateLimit',
+        >= 500 => 'serviceUnavailable',
+        _ => 'error',
+      },
+    };
+  }
+
   String _transcriptionNotice(Object error) {
     if (error is PlatformException || error is MissingPluginException) {
       return _recordingNotice(error);
     }
     if (error is BackendException) {
+      if (error.errorCode == 'CLIENT_UNREACHABLE') return 'connection';
+      if (error.errorCode == 'CLIENT_INVALID_API_CONFIG') return 'apiConfig';
       if (error.statusCode == 503 ||
           error.errorCode == 'ASR_SIMULATOR_MODE' ||
           error.errorCode == 'ASR_INVALID_RESPONSE') {
         return 'asrUnavailable';
       }
       if (error.statusCode == 422) return 'noSpeech';
+      if (error.statusCode == 400) return 'asrError';
+      return _requestNotice(error);
     }
     return 'asrError';
   }
@@ -319,10 +348,10 @@ class _ChatScreenState extends State<ChatScreen> {
       });
       _save().ignore();
       await _audit(version, requestId: requestId);
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
-          _notice = 'error';
+          _notice = _requestNotice(error);
           _busy = null;
         });
       }
@@ -367,14 +396,17 @@ class _ChatScreenState extends State<ChatScreen> {
         }
       });
       await _save();
-    } catch (_) {
+    } catch (error) {
       if (mounted) {
         setState(() {
           version.auditFailed = true;
           version.report = null;
         });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(copy.text(_requestNotice(error)))),
+        );
+        await _save();
       }
-      if (mounted) await _save();
     } finally {
       if (mounted) setState(() => version.auditing = false);
     }
@@ -388,6 +420,8 @@ class _ChatScreenState extends State<ChatScreen> {
         title: Text(copy.text('key')),
         content: TextField(
           obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
           onChanged: (value) => key = value.trim(),
         ),
         actions: [
@@ -418,10 +452,12 @@ class _ChatScreenState extends State<ChatScreen> {
         );
       } on BackendException catch (error) {
         if (error.statusCode != 401 || !mounted) rethrow;
-        _operatorKey = await _askForKey();
+        _operatorKey = null;
+        VoiceFrontBackendService.requireKeyTransport();
+        final key = await _askForKey();
         if (!mounted ||
-            _operatorKey == null ||
-            _operatorKey!.isEmpty ||
+            key == null ||
+            key.isEmpty ||
             !version.passed ||
             version.auditing) {
           return null;
@@ -429,8 +465,9 @@ class _ChatScreenState extends State<ChatScreen> {
         url = await VoiceFrontBackendService.publish(
           version.id,
           requestId,
-          apiKey: _operatorKey,
+          apiKey: key,
         );
+        if (mounted) _operatorKey = key;
       }
       if (!mounted) return null;
       setState(() => version.url = url);
@@ -450,8 +487,9 @@ class _ChatScreenState extends State<ChatScreen> {
         await _save();
       }
       if (mounted) {
+        final notice = _requestNotice(error, publishing: true);
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(copy.text('error'))));
+            .showSnackBar(SnackBar(content: Text(copy.text(notice))));
       }
       return null;
     } finally {

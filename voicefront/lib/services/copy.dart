@@ -193,6 +193,71 @@ class VoiceFrontCopy {
       'अनुरोध विफल रहा। फिर कोशिश करें।',
       'विनंती अयशस्वी झाली. पुन्हा प्रयत्न करा.',
     ],
+    'apiConfig': [
+      'Check the server address. Use HTTPS for remote servers.',
+      'सर्वर का पता जाँचें। दूरस्थ सर्वर के लिए HTTPS का उपयोग करें।',
+      'सर्व्हरचा पत्ता तपासा. दूरस्थ सर्व्हरसाठी HTTPS वापरा.',
+    ],
+    'connection': [
+      'Cannot reach the server. Check your connection and try again.',
+      'सर्वर से संपर्क नहीं हुआ। कनेक्शन जाँचें और फिर कोशिश करें।',
+      'सर्व्हरशी संपर्क झाला नाही. कनेक्शन तपासा आणि पुन्हा प्रयत्न करा.',
+    ],
+    'timeout': [
+      'The request timed out. Try again in a moment.',
+      'अनुरोध का समय समाप्त हो गया। थोड़ी देर में फिर कोशिश करें।',
+      'विनंतीची वेळ संपली. थोड्या वेळाने पुन्हा प्रयत्न करा.',
+    ],
+    'checkInput': [
+      'Check the shop details and try again.',
+      'दुकान की जानकारी जाँचें और फिर कोशिश करें।',
+      'दुकानाची माहिती तपासा आणि पुन्हा प्रयत्न करा.',
+    ],
+    'keyRejected': [
+      'Access denied. Check the operator key before trying again.',
+      'अनुमति नहीं मिली। फिर कोशिश करने से पहले ऑपरेटर कुंजी जाँचें।',
+      'परवानगी मिळाली नाही. पुन्हा प्रयत्न करण्यापूर्वी ऑपरेटर की तपासा.',
+    ],
+    'missingVersion': [
+      'This version is unavailable. Generate a new preview.',
+      'यह संस्करण उपलब्ध नहीं है। नया पूर्वावलोकन बनाएँ।',
+      'ही आवृत्ती उपलब्ध नाही. नवीन पूर्वावलोकन तयार करा.',
+    ],
+    'qaRequired': [
+      'Run QA again and resolve critical issues before publishing.',
+      'प्रकाशित करने से पहले फिर से गुणवत्ता जाँचें और गंभीर समस्याएँ हल करें।',
+      'प्रकाशित करण्यापूर्वी पुन्हा गुणवत्ता तपासा आणि गंभीर समस्या सोडवा.',
+    ],
+    'tooLarge': [
+      'Send a shorter recording or fewer details.',
+      'छोटी रिकॉर्डिंग या कम जानकारी भेजें।',
+      'लहान रेकॉर्डिंग किंवा कमी माहिती पाठवा.',
+    ],
+    'rateLimit': [
+      'Too many requests. Wait a minute and try again.',
+      'बहुत अधिक अनुरोध हैं। एक मिनट बाद फिर कोशिश करें।',
+      'खूप विनंत्या आल्या आहेत. एका मिनिटाने पुन्हा प्रयत्न करा.',
+    ],
+    'invalidResponse': [
+      'The response was incomplete. Try again.',
+      'अधूरा जवाब मिला। फिर कोशिश करें।',
+      'अपूर्ण प्रतिसाद मिळाला. पुन्हा प्रयत्न करा.',
+    ],
+    'serviceUnavailable': [
+      'Service unavailable. Please try again later.',
+      'सेवा उपलब्ध नहीं है। बाद में फिर कोशिश करें।',
+      'सेवा उपलब्ध नाही. नंतर पुन्हा प्रयत्न करा.',
+    ],
+    'publishConfig': [
+      'Publishing is unavailable. Ask the operator to check the setup.',
+      'प्रकाशन उपलब्ध नहीं है। ऑपरेटर से सेटिंग्स जाँचने को कहें।',
+      'प्रकाशन उपलब्ध नाही. ऑपरेटरला सेटिंग्ज तपासायला सांगा.',
+    ],
+    'publishUnknown': [
+      'Publication could not be confirmed. Check with the operator before retrying.',
+      'प्रकाशन की पुष्टि नहीं हुई। फिर कोशिश करने से पहले ऑपरेटर से पूछें।',
+      'प्रकाशनाची पुष्टी झाली नाही. पुन्हा प्रयत्न करण्यापूर्वी ऑपरेटरला विचारा.',
+    ],
     'storage': [
       'Draft storage is unavailable.',
       'मसौदा सहेजना उपलब्ध नहीं है।',

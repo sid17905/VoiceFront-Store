@@ -160,6 +160,8 @@ This log records plan, scope, ownership, date, status and evidence changes. Do n
 | 2027-01-01 | Dhiren | Evidence | `DHI-06` / 2026-12-30 | IN PROGRESS | COMPLETED | Draft validation checks off-screen fields and keeps incomplete rows on save. Five new widget tests passed. F1 reported no issues and all 22 Flutter tests passed. |
 | 2027-01-01 | Dhiren | Status | `DHI-07` / 2026-12-31 | NOT STARTED | IN PROGRESS | Checking version-specific QA results, local files and preview navigation after DHI-06 passed. |
 | 2027-01-01 | Dhiren | Evidence | `DHI-07` / 2026-12-31 | IN PROGRESS | COMPLETED | F1 green and 33 Flutter tests passed. Tests verified separate repair reports, the publish gate, preview navigation and Windows workspace recovery after a write failure. |
+| 2027-01-01 | Dhiren | Status | `DHI-08` / 2027-01-01 | NOT STARTED | IN PROGRESS | Reviewing client defaults, timeouts, safe errors, the operator key and the existing Maps deferral after DHI-07 passed. |
+| 2027-01-01 | Dhiren | Evidence | `DHI-08` / 2027-01-01 | IN PROGRESS | COMPLETED | F1 green, 43 Flutter tests and 51 layout tests passed. Six configuration overrides passed. Errors use localized messages, keys require HTTPS outside local development, and Maps remains deferred. |
 
 ## Change Entry Template
 

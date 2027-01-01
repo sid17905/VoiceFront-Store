@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show IOException;
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -61,17 +62,42 @@ class AuditResult {
 
 class VoiceFrontBackendService {
   static const supportedLocales = {'en', 'hi', 'mr'};
-  static const _host = String.fromEnvironment(
+  // The default reaches the development host from an Android emulator.
+  // Desktop builds can use --dart-define=API_HOST=127.0.0.1. For a device
+  // supply a reachable host name and --dart-define=API_SCHEME=https.
+  static final _host = const String.fromEnvironment(
     'API_HOST',
     defaultValue: '10.0.2.2',
-  );
-  static const _scheme = String.fromEnvironment(
+  ).trim().toLowerCase();
+  static final _scheme = const String.fromEnvironment(
     'API_SCHEME',
     defaultValue: 'http',
-  );
+  ).trim().toLowerCase();
 
-  static Uri _uri(int port, String path) =>
-      Uri(scheme: _scheme, host: _host, port: port, path: path);
+  static Uri _uri(int port, String path) {
+    final base = Uri.tryParse('$_scheme://$_host');
+    if (!const {'http', 'https'}.contains(_scheme) ||
+        base == null ||
+        base.host.isEmpty ||
+        base.hasPort ||
+        base.userInfo.isNotEmpty ||
+        base.authority != _host ||
+        _host.contains('%')) {
+      throw const BackendException(400, errorCode: 'CLIENT_INVALID_API_CONFIG');
+    }
+    return base.replace(port: port, path: path);
+  }
+
+  static void requireKeyTransport() {
+    if (_scheme != 'https' &&
+        !const {'10.0.2.2', '127.0.0.1', 'localhost'}.contains(_host)) {
+      throw const BackendException(
+        403,
+        errorCode: 'INSECURE_API_HOST',
+        message: 'API keys require HTTPS except for local or emulator hosts.',
+      );
+    }
+  }
 
   static BackendException _errorFromResponse(http.Response response) {
     String? errorCode;
@@ -119,6 +145,29 @@ class VoiceFrontBackendService {
     );
   }
 
+  static Future<http.Response> _send(
+    http.BaseRequest request,
+    Duration timeout,
+  ) async {
+    // The API has fixed routes. Never forward a key or request body elsewhere.
+    request.followRedirects = false;
+    final client = http.Client();
+    try {
+      return await client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
+    } on TimeoutException {
+      throw const BackendException(408, errorCode: 'CLIENT_TIMEOUT');
+    } on http.ClientException {
+      throw const BackendException(503, errorCode: 'CLIENT_UNREACHABLE');
+    } on IOException {
+      throw const BackendException(503, errorCode: 'CLIENT_UNREACHABLE');
+    } finally {
+      client.close();
+    }
+  }
+
   static Future<http.Response> _post(
     int port,
     String path,
@@ -126,17 +175,16 @@ class VoiceFrontBackendService {
     String requestId, {
     Duration timeout = const Duration(seconds: 30),
     Map<String, String> headers = const {},
-  }) => http
-      .post(
-        _uri(port, path),
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Request-ID': requestId,
-          ...headers,
-        },
-        body: jsonEncode(data),
-      )
-      .timeout(timeout);
+  }) {
+    final request = http.Request('POST', _uri(port, path))
+      ..headers.addAll({
+        'Content-Type': 'application/json',
+        'X-Request-ID': requestId,
+        ...headers,
+      })
+      ..body = jsonEncode(data);
+    return _send(request, timeout);
+  }
 
   static Future<String> transcribe(
     Uint8List audio,
@@ -156,10 +204,7 @@ class VoiceFrontBackendService {
               contentType: MediaType('audio', 'wav'),
             ),
           );
-    final response = await (() async {
-      final sent = await request.send();
-      return http.Response.fromStream(sent);
-    })().timeout(const Duration(seconds: 50));
+    final response = await _send(request, const Duration(seconds: 50));
     final body = _decode(response);
     if (body['mode'] != 'live') {
       final warning = body['warning'];
@@ -266,7 +311,8 @@ class VoiceFrontBackendService {
       '/v1/qa/run',
       {'version_id': version, 'auto_repair': repair},
       requestId,
-      timeout: const Duration(seconds: 120),
+      // A repair may run a second full browser audit of the candidate.
+      timeout: const Duration(seconds: 120) * (repair ? 2 : 1),
     );
     final body = _decode(response);
     final report = body['qa_report'];
@@ -309,32 +355,31 @@ class VoiceFrontBackendService {
     String requestId, {
     String? apiKey,
   }) async {
-    if (apiKey != null &&
-        apiKey.isNotEmpty &&
-        _scheme != 'https' &&
-        !const {'10.0.2.2', '127.0.0.1', 'localhost'}.contains(_host)) {
-      throw const BackendException(
-        403,
-        errorCode: 'INSECURE_API_HOST',
-        message: 'API keys require HTTPS except for local or emulator hosts.',
-      );
-    }
+    final key = apiKey?.trim() ?? '';
+    if (key.isNotEmpty) requireKeyTransport();
     final response = await _post(
       8005,
       '/v1/publish',
       {'version_id': version},
       requestId,
-      headers: {if (apiKey != null && apiKey.isNotEmpty) 'X-API-Key': apiKey},
+      headers: {if (key.isNotEmpty) 'X-API-Key': key},
       timeout: const Duration(seconds: 190),
     );
     final liveUrl = _decode(response)['live_url'];
-    if (liveUrl is! String || liveUrl.trim().isEmpty) {
+    final uri = liveUrl is String ? Uri.tryParse(liveUrl) : null;
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment ||
+        uri.path != '/storefronts/$version/index.html') {
       throw const BackendException(
         502,
         errorCode: 'INVALID_RESPONSE',
-        message: 'The publish response did not contain a live URL.',
+        message: 'The publish URL did not match the requested version.',
       );
     }
-    return liveUrl;
+    return uri.toString();
   }
 }

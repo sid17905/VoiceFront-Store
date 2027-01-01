@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:voicefront/screens/chat_screen.dart';
 import 'package:voicefront/screens/webview_screen.dart';
 import 'package:voicefront/services/account_manager.dart';
 import 'package:voicefront/services/copy.dart';
+import 'package:voicefront/services/voicefront_backend_service.dart';
 
 class _Workspace extends DraftStore {
   _Workspace([this.data = const {}]);
@@ -103,6 +105,12 @@ void main() {
     expect(find.textContaining('VoiceFront'), findsWidgets);
   });
 
+  group('Draft editor', _draftTests);
+  group('Storefront versions', _versionTests);
+  group('Client requests', _requestTests);
+}
+
+void _draftTests() {
   for (final locale in languages.keys) {
     testWidgets('review issues and generate a corrected $locale page', (
       tester,
@@ -312,7 +320,9 @@ void main() {
       expect(storage.data['versions'], isEmpty);
     },
   );
+}
 
+void _versionTests() {
   testWidgets(
     'audit and repair keep separate reports and publish only the passing ID',
     (tester) async {
@@ -572,5 +582,221 @@ void main() {
     ]) {
       expect(StorefrontPreviewScreen.allowsNavigation(url), isFalse);
     }
+  });
+}
+
+void _requestTests() {
+  test('API configuration checks fixed URLs and key transport', () async {
+    const host = String.fromEnvironment('API_HOST', defaultValue: '10.0.2.2');
+    const scheme = String.fromEnvironment('API_SCHEME', defaultValue: 'http');
+    const live = 'https://example.org/storefronts/v1/index.html';
+    final sent = <http.Request>[];
+    await http.runWithClient(
+      () async {
+        Future<String> publish(String key) =>
+            VoiceFrontBackendService.publish('v1', 'config-test', apiKey: key);
+        if (host.contains('/') || !{'http', 'https'}.contains(scheme)) {
+          await expectLater(
+            publish(''),
+            throwsA(
+              isA<BackendException>().having(
+                (e) => e.errorCode,
+                'code',
+                'CLIENT_INVALID_API_CONFIG',
+              ),
+            ),
+          );
+          expect(sent, isEmpty);
+          return;
+        }
+        expect(await publish('  '), live);
+        expect(sent.single.url.toString(), '$scheme://$host:8005/v1/publish');
+        expect(sent.single.headers.containsKey('x-api-key'), isFalse);
+        if (scheme == 'http' &&
+            !{'localhost', '127.0.0.1', '10.0.2.2'}.contains(host)) {
+          await expectLater(
+            publish('test-only'),
+            throwsA(
+              isA<BackendException>()
+                  .having((e) => e.statusCode, 'status', 403)
+                  .having((e) => e.errorCode, 'code', 'INSECURE_API_HOST'),
+            ),
+          );
+          expect(sent, hasLength(1));
+        } else {
+          expect(await publish(' test-only '), live);
+          expect(sent.last.headers['x-api-key'], 'test-only');
+          expect(sent.last.followRedirects, isFalse);
+        }
+      },
+      () => MockClient((request) async {
+        sent.add(request);
+        return _json({'live_url': live});
+      }),
+    );
+  });
+
+  for (final locale in languages.keys) {
+    testWidgets(
+      'extraction failures show local guidance in $locale and keep the brief',
+      (tester) async {
+        final copy = VoiceFrontCopy(locale);
+        final storage = _Workspace();
+        var status = 429;
+        await http.runWithClient(
+          () async {
+            await _openChat(tester, storage, locale: locale);
+            await tester.enterText(find.byType(TextField), 'Tea and coffee');
+            for (final entry in {
+              429: 'rateLimit',
+              413: 'tooLarge',
+              422: 'checkInput',
+              503: 'serviceUnavailable',
+              200: 'invalidResponse',
+              0: 'connection',
+            }.entries) {
+              status = entry.key;
+              await tester.tap(find.byTooltip(copy.text('send')));
+              await tester.pumpAndSettle();
+              expect(find.text(copy.text(entry.value)), findsOneWidget);
+              expect(find.textContaining('internal detail'), findsNothing);
+              expect(
+                tester
+                    .widget<TextField>(find.byType(TextField))
+                    .controller!
+                    .text,
+                'Tea and coffee',
+              );
+            }
+          },
+          () => MockClient((_) async {
+            if (status == 0) throw http.ClientException('internal detail');
+            return _json({'message': 'internal detail'}, status: status);
+          }),
+        );
+        expect(storage.data, isEmpty);
+      },
+    );
+  }
+
+  testWidgets('a request timeout releases the editor with a retry message', (
+    tester,
+  ) async {
+    await http.runWithClient(() async {
+      await _openChat(tester, _Workspace());
+      await tester.enterText(find.byType(TextField), 'My shop');
+      await tester.tap(find.byTooltip('Create draft'));
+      await tester.pump();
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('The request timed out.'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).enabled, isTrue);
+    }, () => MockClient((_) => Completer<http.Response>().future));
+  });
+
+  testWidgets('a repair allows time for a second audit and still times out', (
+    tester,
+  ) async {
+    final storage = _Workspace({
+      'versions': [_stored('v1', _fail)],
+    });
+    await http.runWithClient(() async {
+      await _openChat(tester, storage);
+      await tester.tap(find.text('Try repairs'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 121));
+      expect(find.text('Checking quality'), findsOneWidget);
+      expect(_publishFor(tester, 'v1').onPressed, isNull);
+      await tester.pump(const Duration(seconds: 120));
+      await tester.pumpAndSettle();
+      expect(find.text('QA unavailable'), findsOneWidget);
+      expect(find.text('Run QA'), findsOneWidget);
+      expect(_publishFor(tester, 'v1').onPressed, isNull);
+    }, () => MockClient((_) => Completer<http.Response>().future));
+  });
+
+  for (final outcome in ['accepted', 'rejected', 'cancelled']) {
+    testWidgets(
+      'operator key is prompted once and kept out of history ($outcome)',
+      (tester) async {
+        final sent = <http.Request>[];
+        final storage = _Workspace({
+          'versions': [_stored('v1', _pass)],
+        });
+        const live = 'https://example.org/storefronts/v1/index.html';
+        await http.runWithClient(
+          () async {
+            await _openChat(tester, storage);
+            await _tap(tester, 'Publish');
+            final field = find.descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(TextField),
+            );
+            expect(tester.widget<TextField>(field).obscureText, isTrue);
+            if (outcome == 'cancelled') {
+              await _tap(tester, 'Cancel');
+              expect(sent, hasLength(1));
+            } else {
+              await tester.enterText(field, 'test-only');
+              await _tap(tester, 'Publish');
+              expect(sent, hasLength(2));
+              expect(sent.first.headers.containsKey('x-api-key'), isFalse);
+              expect(sent.last.headers['x-api-key'], 'test-only');
+              expect(
+                sent.last.headers['x-request-id'],
+                sent.first.headers['x-request-id'],
+              );
+              if (outcome == 'accepted') {
+                expect(storage.data['versions'].single['url'], live);
+                await _tap(tester, 'Publish');
+                expect(sent, hasLength(3));
+                expect(sent.last.headers['x-api-key'], 'test-only');
+              } else {
+                expect(find.textContaining('Access denied.'), findsOneWidget);
+              }
+            }
+            expect(find.byType(AlertDialog), findsNothing);
+            expect(find.textContaining('internal detail'), findsNothing);
+            expect(jsonEncode(storage.data), isNot(contains('test-only')));
+          },
+          () => MockClient((request) async {
+            sent.add(request);
+            return outcome == 'accepted' && sent.length > 1
+                ? _json({'live_url': live})
+                : _json({
+                    'error_code': 'UNAUTHORIZED',
+                    'message': 'internal detail',
+                  }, status: 401);
+          }),
+        );
+      },
+    );
+  }
+
+  testWidgets('an unexpected publish URL is never displayed or saved', (
+    tester,
+  ) async {
+    final storage = _Workspace({
+      'versions': [_stored('v1', _pass)],
+    });
+    await http.runWithClient(
+      () async {
+        await _openChat(tester, storage);
+        await _tap(tester, 'Publish');
+      },
+      () => MockClient(
+        (_) async => _json({
+          'live_url':
+              'https://example.org/storefronts/wrong-version/index.html',
+        }),
+      ),
+    );
+    expect(
+      find.textContaining('Publication could not be confirmed.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('wrong-version'), findsNothing);
+    expect(storage.data['versions'].single['url'], isNull);
   });
 }
