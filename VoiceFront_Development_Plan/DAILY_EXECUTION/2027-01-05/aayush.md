@@ -4,7 +4,7 @@
 **Phase:** Phase 4 - Release Candidate and Staging  
 **Track:** Voice Input, ASR and NLP/Multilingual Extraction Engineer  
 **Task:** `AAY-11` — Resolve carried ASR/NLP defects and update service notes  
-**Priority / effort / status:** P0 / 7h / NOT STARTED
+**Priority / effort / status:** P0 / 7h / COMPLETED
 
 > Daily note: Resolve carried defects and prepare the release candidate.
 
@@ -25,7 +25,7 @@ Close carried voice/extraction defects and provide accurate module notes for rel
 | Module | M02/M03 Release Candidate |
 | Priority | P0 |
 | Estimated effort | 7h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -179,3 +179,16 @@ Submit this report at end of day:
 - Blockers and affected tasks/owners:
 - Carry-forward task IDs and proposed revised date:
 - Next-day requirements and handoff notes:
+
+## End-of-Day Report
+
+- Completed tasks with task IDs and evidence: `AAY-11` — Closed carried Aayush ASR/NLP defects: Hindi/Marathi service-category ordering, explicit timeout fallback/503 mapping, and post-read upload size cap; updated results and architecture notes with measured behavior and limitations.
+- Incomplete tasks with reason and remaining work: None in Aayush's deterministic scope; live-only checks remain blocked as noted below.
+- Modified/added files: services/nlp-service/core/schema_builder.py, services/asr-service/core/whisper_engine.py, services/asr-service/routers/transcribe.py, docs/results.md, VoiceFront_Development_Plan/PROJECT_DOCUMENTATION/ARCHITECTURE_OVERVIEW.md
+- Tests executed and exact results: ASR -> 36 passed, 1 warning in 1.27s; NLP -> 17 passed, 1 warning in 1.15s; voice contract -> 9 passed, 1 warning in 2.02s; gold -> 7 passed, 1 warning in 1.06s; multilingual -> 45/45 usable.
+- Commit or change reference, if available: uncommitted working tree on branch `Aayush` (no commit or push requested).
+- Actual failures encountered: No known P0 defect remains without an explicit blocker.
+- New findings or decisions needed: Docs now distinguish measured fallback behavior from blocked live audio/Groq checks; IndicLID/IndicXlit remain deferred.
+- Blockers and affected tasks/owners: B-005 for live audio/WER and B-017 for live rehearsal inputs.
+- Carry-forward task IDs and proposed revised date: None for deterministic Aayush work; live-only evidence remains tracked under B-005/B-017 for 2027-01-06 release review.
+- Next-day requirements and handoff notes: AAY-12 final ASR/NLP regression and voice rehearsal support.

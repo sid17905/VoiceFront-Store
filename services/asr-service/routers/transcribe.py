@@ -59,7 +59,13 @@ async def transcribe_audio_endpoint(
             detail={"error_code": "ASR_UNSUPPORTED_FORMAT", "message": "Audio file is invalid or unsupported."},
         )
 
-    content = await audio_file.read()
+    content = await audio_file.read(MAX_FILE_SIZE_BYTES + 1)
+    if len(content) > MAX_FILE_SIZE_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail={"error_code": "ASR_FILE_TOO_LARGE",
+                    "message": f"audio exceeds {MAX_FILE_SIZE_BYTES} bytes"},
+        )
     try:
         validate_audio_content(content)
     except InvalidAudio:
@@ -82,11 +88,14 @@ async def transcribe_audio_endpoint(
             filename=audio_file.filename or "audio.wav",
             language=language_hint,
         )
-    except AsrUnavailable:
+    except AsrUnavailable as exc:
         # A1: never fabricate a transcript. The caller must know ASR is down.
+        message = "Transcription service is unavailable."
+        if isinstance(exc.__cause__, TimeoutError):
+            message = "Transcription service timed out."
         raise HTTPException(
             status_code=503,
-            detail={"error_code": "ASR_UPSTREAM_UNAVAILABLE", "message": "Transcription service is unavailable."},
+            detail={"error_code": "ASR_UPSTREAM_UNAVAILABLE", "message": message},
         )
     except Exception:
         raise HTTPException(
