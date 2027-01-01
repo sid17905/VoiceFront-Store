@@ -4,7 +4,7 @@
 **Phase:** Phase 3 - Hardening and Integration Increment 2  
 **Track:** Layout Rendering and Flutter Client Engineer  
 **Task:** `DHI-10` — Final platform-scope decision and Flutter regression  
-**Priority / effort / status:** P0 / 7h / NOT STARTED
+**Priority / effort / status:** P0 / 7h / COMPLETED
 
 > Daily note: Saturday focused on browser E2E, security regression and latency.
 
@@ -25,7 +25,7 @@ Close the supported-platform scope and verify the client build/test state.
 | Module | M07 Release Hardening |
 | Priority | P0 |
 | Estimated effort | 7h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -174,15 +174,28 @@ Report format: criterion-by-criterion PASS/FAIL/BLOCKED; commands and results; n
 
 ## End-of-Day Reporting Format
 
-Submit this report at end of day:
+**DHI-10 completed locally on 2027-01-01 IST for the January 4 plan.** Merged `origin/main` at `cb2ebfa` into `Dhiren` at `38a8532`. All 48 task rows survived the merge. G2 was green. DHI-05, DHI-07 and SID-10 were complete.
 
-- Completed tasks with task IDs and evidence:
-- Incomplete tasks with reason and remaining work:
-- Modified/added files:
-- Tests executed and exact results:
-- Commit or change reference, if available:
-- Actual failures encountered:
-- New findings or decisions needed:
-- Blockers and affected tasks/owners:
-- Carry-forward task IDs and proposed revised date:
-- Next-day requirements and handoff notes:
+### Supported platforms and findings
+
+| Acceptance check | Result | Evidence |
+|---|---|---|
+| Support statement matches code | PASS | Only native Android has a recorder. The Flutter guard excludes web and every other target. The Android manifest declares RECORD_AUDIO and INTERNET. The channel uses 16 kHz mono PCM16 with a 30-second cap. This agrees with `TRACKING/DHI-05_VOICE_FLOW.md`. |
+| Regressions fixed or tracked | PASS | The new tests reproduced the stale stop button and loss of typed text. Android clears the pending permission request on stop. Flutter cancels the timer on backgrounding and discards late starts. A permission prompt alone leaves recording active. A transcript appends to the brief for review. Exceeding 4,000 code points leaves the original text intact. |
+| Unsupported recording is explicit | PASS | iOS, macOS, Windows, Linux and Fuchsia widget variants kept the text field enabled, displayed the Android-only notice and made zero channel calls. Chrome kept “Tea shop” and showed the same notice with zero POST requests. Web also reported draft storage unavailable. |
+| Android build and hardware | BLOCKED (B-018) | Source and mock channel checks only. No Android SDK, adb, emulator, Android device or Gradle installation here. The installed JDK is 27 and JAVA_HOME points to a missing path. Windows native compilation lacks Visual Studio. No mobile build, device audio, native WebView, TalkBack or live ASR result is claimed. |
+
+### Commands and results
+
+| Check | Measured result |
+|---|---|
+| `flutter doctor -v`, `flutter devices --device-timeout 5`, `flutter emulators` | Exits 0, 0, 1. Flutter 3.47.2, Dart 3.13.2. Windows, Chrome and Edge detected. No emulator sources. |
+| `python scripts/verify_step.py G2`, then `python scripts/verify_step.py F1` from the root | Both GREEN. The Windows launcher forwarded to flutter.bat. `flutter analyze --no-pub --fatal-infos voicefront` found no issues in 8.3 s. |
+| `flutter test --no-pub --reporter expanded --concurrency=1 test/widget_test.dart --plain-name Recorder` in `voicefront` | 10 passed. The first run exposed the two regressions and an invalid simulated lifecycle sequence. The test now includes Flutter's hidden transitions. Cases include permission pending, pause, 30-second auto-stop, empty capture, ASR 503 and retry. |
+| `flutter test --no-pub --reporter expanded --concurrency=1` | 59 passed before the change, 69 passed after. Channel and HTTP calls were mocked. |
+| `flutter build web --no-pub --no-web-resources-cdn --no-wasm-dry-run --dart-define=API_HOST=127.0.0.1` | Exit 0, built `build/web`. Playwright in Chrome 159.0.8154.113 loaded the build on loopback and checked the microphone notice, text field and request list. |
+| PowerShell XML checks and `git diff --check` | Exit 0. Both manifest permissions present. Cleartext off by default with exceptions for 10.0.2.2, localhost and 127.0.0.1. |
+
+**Changed files** include `voicefront/android/app/src/main/kotlin/com/voicefront/voicefront/MainActivity.kt`, `voicefront/lib/screens/chat_screen.dart`, `voicefront/lib/services/copy.dart`, `voicefront/test/widget_test.dart`, this sheet and the progress, change and blocker logs.
+
+**Handoff to DHI-11 and DHI-12.** Use text for the browser rehearsal. Review B-018 on January 6 with an Android build host. Test permission grant and denial, background during a permission prompt and during capture, empty audio, auto-stop, preview and TalkBack. B-005 covers the separate live speech prerequisites.

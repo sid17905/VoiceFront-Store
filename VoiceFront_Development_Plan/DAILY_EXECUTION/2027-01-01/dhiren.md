@@ -4,7 +4,7 @@
 **Phase:** Phase 2 - Feature Completion and Integration Increment 1  
 **Track:** Layout Rendering and Flutter Client Engineer  
 **Task:** `DHI-08` — Client configuration, errors and maps-scope decision  
-**Priority / effort / status:** P1 / 6h / NOT STARTED
+**Priority / effort / status:** P1 / 6h / COMPLETED
 
 > Daily note: Harden security, infrastructure and documentation before the calendar boundary.
 
@@ -25,7 +25,7 @@ Verify API host/scheme configuration and client error handling, and close the Go
 | Module | M07/M04 |
 | Priority | P1 |
 | Estimated effort | 6h |
-| Status | NOT STARTED |
+| Status | COMPLETED |
 
 ## Detailed Implementation Steps
 
@@ -175,15 +175,24 @@ Report format: criterion-by-criterion PASS/FAIL/BLOCKED; commands and results; n
 
 ## End-of-Day Reporting Format
 
-Submit this report at end of day:
+**Local results for 2027-01-01**
 
-- Completed tasks with task IDs and evidence:
-- Incomplete tasks with reason and remaining work:
-- Modified/added files:
-- Tests executed and exact results:
-- Commit or change reference, if available:
-- Actual failures encountered:
-- New findings or decisions needed:
-- Blockers and affected tasks/owners:
-- Carry-forward task IDs and proposed revised date:
-- Next-day requirements and handoff notes:
+- **DHI-08 passed local verification.** The emulator defaults are `API_HOST=10.0.2.2` and `API_SCHEME=http`. For desktop, supply `--dart-define=API_HOST=127.0.0.1` or `--dart-define=API_HOST=localhost`. For a physical device, set a reachable bare hostname and `--dart-define=API_SCHEME=https`. Each service keeps its existing port from 8001 through 8005. A phone's localhost points to the phone.
+- **Configuration passed.** The main manifest declares INTERNET and uses `network_security_config.xml`. Android allows cleartext only for `10.0.2.2`, `localhost` and `127.0.0.1`. An XML check verified those hosts, excluded subdomains and checked the default deny rule.
+- **Errors and key handling passed with mock HTTP.** English, Hindi and Marathi notices preserve the brief and hide server details. The client prompts once after a 401 on a permitted host, retries once and keeps an accepted key only in memory. A blank key is omitted. A non-empty key on remote HTTP fails before sending. Redirects are disabled and live URLs must use HTTPS and match the requested version.
+- **Timeouts.** Configured limits are 50 seconds for transcription, 30 for extraction and layout, 120 for one audit, 240 for a repair with re-audit and 190 for publication. Simulated time verified that a repair stayed pending after 121 seconds and publication stayed blocked when it timed out. A publish timeout leaves the outcome unconfirmed.
+- **Maps remains deferred** under the existing master plan. The renderer's `_location_display()` joins address, city, state and postal code. An in-memory render check of the five category templates and fallback in en/hi/mr produced 18 pages with an escaped address and no map embed. The service, templates, manifest, API and infrastructure are unchanged.
+- **Changed files.** The client changes are in `voicefront/lib/services/voicefront_backend_service.dart`, `voicefront/lib/screens/chat_screen.dart`, `voicefront/lib/services/copy.dart` and `voicefront/test/widget_test.dart`. Status is in this sheet and the two tracking logs. The previous local step is `b81d7b5`.
+
+**Commands and measured results**
+
+| Command | Result |
+|---|---|
+| `python scripts/verify_step.py F1` | GREEN. `flutter analyze --no-pub --fatal-infos voicefront` found no issues. |
+| `flutter test --no-pub --reporter expanded` from `voicefront` | 43 passed, exit 0. |
+| `flutter test --no-pub --reporter expanded --plain-name "API configuration" --dart-define=API_HOST=<host> --dart-define=API_SCHEME=<scheme> test/widget_test.dart` from `voicefront` | One test passed per override. HTTP on localhost and 127.0.0.1, HTTPS and HTTP on api.example.org, a full URL in the host field and the unsupported ftp scheme all behaved as expected. |
+| `python scripts/verify_step.py S1` and `python scripts/verify_step.py S8` | Both GREEN with 9 and 5 tests passed respectively. These overlap the layout suite. |
+| `python -m pytest tests/layout services/layout-service/tests/test_layout_matrix.py -q --basetemp <fresh-temp-path>` | 51 passed, one warning for the unrecognized `asyncio_mode` option, exit 0. |
+| `git diff --check` | Exit 0. |
+
+**Environment and handoff.** The verifier initially skipped the layout checks because its child process could not find Jinja. Using the cached Python 3.12 environment resolved both skips. Four bundle tests initially could not open the default pytest temporary directory. They passed using a fresh directory. The Flutter verifier used a temporary Windows launcher for `flutter.bat`. No live service calls, cloud publication or Android device run took place. DHI-09 is next on January 2. Device checks remain for DHI-10.
