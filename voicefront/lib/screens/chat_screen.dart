@@ -417,8 +417,11 @@ class _ChatScreenState extends State<ChatScreen> {
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(copy.text('key')),
+        scrollable: true,
+        title: Text(copy.text('publish')),
         content: TextField(
+          autofocus: true,
+          decoration: InputDecoration(labelText: copy.text('key')),
           obscureText: true,
           autocorrect: false,
           enableSuggestions: false,
@@ -511,10 +514,10 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final draft = _draft;
     final locked = !_ready || _busy != null || _recording;
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 0,
         title: const Text('VoiceFront Store'),
         actions: [
           PopupMenuButton<String>(
@@ -559,114 +562,141 @@ class _ChatScreenState extends State<ChatScreen> {
           _preview(version);
         },
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                if (draft == null && _messages.isEmpty)
-                  Text(
-                    copy.text('describe'),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                for (final message in _messages)
-                  Align(
-                    alignment: message.$1
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: SelectableText(message.$2),
-                      ),
+      body: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, bounds) => Column(
+            children: [
+              Expanded(child: _history(locked)),
+              if (_notice != null || _storageError)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: bounds.maxHeight * .4),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        if (_notice != null) _message(_notice!),
+                        if (_storageError) _message('storage'),
+                      ],
                     ),
                   ),
-                if (draft != null)
-                  Card(
-                    child: ListTile(
-                      title: Text(copy.text('review')),
-                      subtitle: Text(
-                        draft['source'] == 'fallback'
-                            ? copy.text('fallback')
-                            : (draft['shop_name'] as String? ?? ''),
-                      ),
-                      trailing: const Icon(Icons.edit_outlined),
-                      onTap: locked
-                          ? null
-                          : () => _edit(
-                              spec: draft,
-                              locale: _pageLanguage,
-                              issues: _issues,
-                            ),
-                    ),
+                ),
+              if (_busy != null)
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: LinearProgressIndicator(
+                    semanticsLabel: copy.text(_busy!),
                   ),
-                for (final version in _versions)
-                  StorefrontResultCard(
-                    version: version,
-                    copy: copy,
-                    onPreview: () => _preview(version),
-                    onEdit: locked
-                        ? null
-                        : () =>
-                              _edit(spec: version.spec, locale: version.locale),
-                    onAudit: () => _audit(version),
-                    onRepair: () => _audit(version, repair: true),
-                    onPublish: () => _publish(version),
-                  ),
-              ],
-            ),
-          ),
-          if (_storageError)
-            Semantics(liveRegion: true, child: Text(copy.text('storage'))),
-          if (_notice != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Text(copy.text(_notice!)),
-            ),
-          if (_busy != null)
-            Semantics(
-              label: copy.text(_busy!),
-              liveRegion: true,
-              child: const LinearProgressIndicator(),
-            ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      _recording ? Icons.stop_circle_outlined : Icons.mic_none,
-                    ),
-                    tooltip: copy.text(_recording ? 'stop' : 'record'),
-                    onPressed: !_ready || _busy != null ? null : _record,
-                  ),
-                  Expanded(
-                    child: TextField(
-                      controller: _input,
-                      enabled: !locked,
-                      minLines: 1,
-                      maxLines: 4,
-                      maxLength: 4000,
-                      decoration: InputDecoration(
-                        hintText: copy.text('describe'),
-                        counterText: '',
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.send),
-                    tooltip: copy.text('send'),
-                    onPressed: locked ? null : _send,
-                  ),
-                ],
+                ),
+              // Keep the send button reachable above the keyboard even with
+              // a multi-line brief and enlarged text.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: bounds.maxHeight / 2),
+                child: _composer(locked),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _message(String key) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Text(copy.text(key)),
+    ),
+  );
+
+  Widget _history(bool locked) {
+    final draft = _draft;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (draft == null && _messages.isEmpty)
+          Text(
+            copy.text('describe'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        for (final message in _messages)
+          Align(
+            alignment: message.$1
+                ? Alignment.centerRight
+                : Alignment.centerLeft,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: SelectionArea(child: Text(message.$2)),
+              ),
+            ),
+          ),
+        if (draft != null)
+          Card(
+            child: ListTile(
+              title: Text(copy.text('review')),
+              subtitle: Text(
+                draft['source'] == 'fallback'
+                    ? copy.text('fallback')
+                    : (draft['shop_name'] as String? ?? ''),
+              ),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: locked
+                  ? null
+                  : () => _edit(
+                      spec: draft,
+                      locale: _pageLanguage,
+                      issues: _issues,
+                    ),
+            ),
+          ),
+        for (final version in _versions)
+          StorefrontResultCard(
+            version: version,
+            copy: copy,
+            onPreview: () => _preview(version),
+            onEdit: locked
+                ? null
+                : () => _edit(spec: version.spec, locale: version.locale),
+            onAudit: () => _audit(version),
+            onRepair: () => _audit(version, repair: true),
+            onPublish: () => _publish(version),
+          ),
+      ],
+    );
+  }
+
+  Widget _composer(bool locked) => Padding(
+    padding: const EdgeInsets.all(8),
+    child: Row(
+      children: [
+        IconButton(
+          icon: Icon(_recording ? Icons.stop_circle_outlined : Icons.mic_none),
+          tooltip: copy.text(_recording ? 'stop' : 'record'),
+          onPressed: !_ready || _busy != null ? null : _record,
+        ),
+        Expanded(
+          child: TextField(
+            controller: _input,
+            enabled: !locked,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: 4000,
+            decoration: InputDecoration(
+              labelText: copy.text('description'),
+              counterText: '',
+            ),
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.send),
+          tooltip: copy.text('send'),
+          onPressed: locked ? null : _send,
+        ),
+      ],
+    ),
+  );
 }

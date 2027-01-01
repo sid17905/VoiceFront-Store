@@ -100,12 +100,21 @@ class _DraftScreenState extends State<DraftScreen> {
     ValueChanged<String> onChanged, {
     int maxLines = 1,
     TextInputType? keyboard,
+    String? itemLabel,
   }) => TextFormField(
     key: ValueKey(label),
     initialValue: value?.toString() ?? '',
     maxLines: maxLines,
     keyboardType: keyboard,
-    decoration: InputDecoration(labelText: copy.text(label)),
+    decoration: InputDecoration(
+      label: Text(
+        copy.text(label),
+        overflow: TextOverflow.ellipsis,
+        semanticsLabel: itemLabel == null
+            ? null
+            : '$itemLabel · ${copy.text(label)}',
+      ),
+    ),
     onChanged: (value) {
       onChanged(value.trim());
       if (_showErrors && (label == 'shop_name' || label == 'product')) {
@@ -153,182 +162,217 @@ class _DraftScreenState extends State<DraftScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final category = categories.contains(_spec['category'])
-        ? _spec['category'] as String
-        : null;
     final error = _showErrors ? _validationError : null;
     return Scaffold(
       appBar: AppBar(title: Text(copy.text('review'))),
       body: SafeArea(
         top: false,
-        bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            if (widget.issues.isNotEmpty)
-              Text(
-                '${copy.text('issues')}\n${widget.issues.map(_issueLabel).toSet().join(', ')}',
+        child: LayoutBuilder(
+          builder: (context, bounds) => Column(
+            children: [
+              Expanded(child: _fields()),
+              // Let long validation messages and actions scroll independently
+              // so the focused field stays reachable above the keyboard.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: bounds.maxHeight / 2),
+                child: _actions(error),
               ),
-            _field(
-              'shop_name',
-              _spec['shop_name'],
-              (value) => _spec['shop_name'] = value,
-            ),
-            _field(
-              'description',
-              _spec['description'],
-              (value) => _spec['description'] = value,
-              maxLines: 2,
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: category,
-              decoration: InputDecoration(labelText: copy.text('category')),
-              items: categories
-                  .map(
-                    (item) => DropdownMenuItem(
-                      value: item,
-                      child: Text(copy.text(item)),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() => _spec['category'] = value),
-            ),
-            DropdownButtonFormField<String>(
-              initialValue: _locale,
-              decoration: InputDecoration(labelText: copy.text('locale')),
-              items: languages.entries
-                  .map(
-                    (item) => DropdownMenuItem(
-                      value: item.key,
-                      child: Text(item.value),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() => _locale = value!),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              copy.text('products'),
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            for (final (index, item) in _products.indexed)
-              Card(
-                key: ObjectKey(item),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          Text('${index + 1}. '),
-                          Expanded(
-                            child: _field(
-                              'product',
-                              item['name'],
-                              (value) => item['name'] = value,
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: copy.text('remove'),
-                            icon: const Icon(Icons.remove_circle_outline),
-                            onPressed: () =>
-                                setState(() => _products.remove(item)),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _field(
-                              'price',
-                              item['price'],
-                              (value) {
-                                final normalized = _number(value);
-                                final number = num.tryParse(normalized);
-                                item['price'] = value.isEmpty
-                                    ? null
-                                    : number != null && number.isFinite
-                                    ? number
-                                    : value;
-                              },
-                              keyboard: const TextInputType.numberWithOptions(
-                                decimal: true,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _field(
-                              'currency',
-                              item['currency'] ?? 'INR',
-                              (value) => item['currency'] = value.toUpperCase(),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                icon: const Icon(Icons.add),
-                label: Text(copy.text('add')),
-                onPressed: () => setState(
-                  () => _products.add({'name': '', 'currency': 'INR'}),
-                ),
-              ),
-            ),
-            _field('hours', _hours, (value) => _hours = value, maxLines: 3),
-            for (final field in ['address', 'city', 'state', 'pincode'])
-              _field(
-                field == 'address' ? 'location' : field,
-                _location[field],
-                (value) => _location[field] = value,
-              ),
-            for (final field in ['phone', 'whatsapp', 'email', 'instagram'])
-              _field(
-                field,
-                _contact[field],
-                (value) => _contact[field] = value,
-                keyboard: field == 'phone' || field == 'whatsapp'
-                    ? TextInputType.phone
-                    : null,
-              ),
-          ],
+            ],
+          ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.all(12),
+    );
+  }
+
+  Widget _fields() {
+    final category = categories.contains(_spec['category'])
+        ? _spec['category'] as String
+        : null;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (widget.issues.isNotEmpty)
+          Text(
+            '${copy.text('issues')}\n${widget.issues.map(_issueLabel).toSet().join(', ')}',
+          ),
+        _field(
+          'shop_name',
+          _spec['shop_name'],
+          (value) => _spec['shop_name'] = value,
+        ),
+        _field(
+          'description',
+          _spec['description'],
+          (value) => _spec['description'] = value,
+          maxLines: 2,
+        ),
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          isDense: false,
+          initialValue: category,
+          decoration: InputDecoration(labelText: copy.text('category')),
+          items: categories
+              .map(
+                (item) =>
+                    DropdownMenuItem(value: item, child: Text(copy.text(item))),
+              )
+              .toList(),
+          onChanged: (value) => setState(() => _spec['category'] = value),
+        ),
+        DropdownButtonFormField<String>(
+          isExpanded: true,
+          isDense: false,
+          initialValue: _locale,
+          decoration: InputDecoration(labelText: copy.text('locale')),
+          items: languages.entries
+              .map(
+                (item) =>
+                    DropdownMenuItem(value: item.key, child: Text(item.value)),
+              )
+              .toList(),
+          onChanged: (value) => setState(() => _locale = value!),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          copy.text('products'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        for (final (index, item) in _products.indexed)
+          _productCard(index, item),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.add),
+            label: Text(copy.text('add')),
+            onPressed: () =>
+                setState(() => _products.add({'name': '', 'currency': 'INR'})),
+          ),
+        ),
+        _field('hours', _hours, (value) => _hours = value, maxLines: 3),
+        for (final field in ['address', 'city', 'state', 'pincode'])
+          _field(
+            field == 'address' ? 'location' : field,
+            _location[field],
+            (value) => _location[field] = value,
+          ),
+        for (final field in ['phone', 'whatsapp', 'email', 'instagram'])
+          _field(
+            field,
+            _contact[field],
+            (value) => _contact[field] = value,
+            keyboard: field == 'phone' || field == 'whatsapp'
+                ? TextInputType.phone
+                : null,
+          ),
+      ],
+    );
+  }
+
+  Widget _productCard(int index, Map<String, dynamic> item) {
+    final label = _itemLabel(index);
+    final price = _field(
+      'price',
+      item['price'],
+      (value) {
+        final normalized = _number(value);
+        final number = num.tryParse(normalized);
+        item['price'] = value.isEmpty
+            ? null
+            : number != null && number.isFinite
+            ? number
+            : value;
+      },
+      itemLabel: label,
+      keyboard: const TextInputType.numberWithOptions(decimal: true),
+    );
+    final currency = _field(
+      'currency',
+      item['currency'] ?? 'INR',
+      (value) => item['currency'] = value.toUpperCase(),
+      itemLabel: label,
+    );
+    return Card(
+      key: ObjectKey(item),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            if (error != null)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            Row(
               children: [
-                OutlinedButton(
-                  onPressed: () => _submit(false),
-                  child: Text(copy.text('save')),
+                ExcludeSemantics(child: Text('${index + 1}. ')),
+                Expanded(
+                  child: _field(
+                    'product',
+                    item['name'],
+                    (value) => item['name'] = value,
+                    itemLabel: label,
+                  ),
                 ),
-                FilledButton(
-                  onPressed: () => _submit(true),
-                  child: Text(copy.text('generate')),
+                Tooltip(
+                  message: copy.text('remove'),
+                  excludeFromSemantics: true,
+                  child: IconButton(
+                    icon: Icon(
+                      Icons.remove_circle_outline,
+                      semanticLabel: '$label · ${copy.text('remove')}',
+                    ),
+                    onPressed: () => setState(() => _products.remove(item)),
+                  ),
                 ),
               ],
+            ),
+            LayoutBuilder(
+              builder: (context, bounds) {
+                final halfWidth = (bounds.maxWidth - 12) / 2;
+                if (halfWidth <
+                    MediaQuery.textScalerOf(context).scale(16) * 8) {
+                  return Column(children: [price, currency]);
+                }
+                return Row(
+                  children: [
+                    Expanded(child: price),
+                    const SizedBox(width: 12),
+                    Expanded(child: currency),
+                  ],
+                );
+              },
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _actions(String? error) => SingleChildScrollView(
+    primary: false,
+    padding: const EdgeInsets.all(12),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (error != null)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: () => _submit(false),
+              child: Text(copy.text('save')),
+            ),
+            FilledButton(
+              onPressed: () => _submit(true),
+              child: Text(copy.text('generate')),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }

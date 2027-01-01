@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -12,6 +14,7 @@ import 'package:voicefront/screens/webview_screen.dart';
 import 'package:voicefront/services/account_manager.dart';
 import 'package:voicefront/services/copy.dart';
 import 'package:voicefront/services/voicefront_backend_service.dart';
+import 'package:voicefront/theme/app_theme.dart';
 
 class _Workspace extends DraftStore {
   _Workspace([this.data = const {}]);
@@ -35,6 +38,11 @@ Future<void> _openChat(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      locale: Locale(locale),
+      supportedLocales: languages.keys.map((code) => Locale(code)),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: AppTheme.lightTheme(),
+      darkTheme: AppTheme.darkTheme(),
       home: ChatScreen(
         locale: locale,
         onLocaleChanged: (_) {},
@@ -97,6 +105,7 @@ FilledButton _publishFor(WidgetTester tester, String id) =>
     );
 
 void main() {
+  group('Client accessibility', _accessibilityTests);
   testWidgets('app renders the chat shell', (WidgetTester tester) async {
     await tester.pumpWidget(const VoiceFrontApp());
     await tester.pump();
@@ -108,6 +117,281 @@ void main() {
   group('Draft editor', _draftTests);
   group('Storefront versions', _versionTests);
   group('Client requests', _requestTests);
+}
+
+Future<void> _accessibilityChecks(WidgetTester tester) async {
+  await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+  await expectLater(tester, meetsGuideline(textContrastGuideline));
+}
+
+void _largeTextPhone(WidgetTester tester) {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = const Size(320, 568);
+  tester.platformDispatcher.textScaleFactorTestValue = 2;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+void _expectNotice(WidgetTester tester, String text) {
+  expect(find.text(text), findsOneWidget);
+  expect(
+    tester.getSemantics(find.text(text)),
+    isSemantics(label: text, isLiveRegion: true),
+  );
+}
+
+void _accessibilityTests() {
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'labels, tap sizes and text contrast in ${brightness.name} mode',
+      (tester) async {
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        await _openChat(
+          tester,
+          _Workspace({
+            'draft': {
+              'shop_name': '',
+              'category': 'food',
+              'products': [
+                {'name': 'Tea'},
+              ],
+            },
+            'versions': [_stored('preview', _pass)],
+          }),
+        );
+        expect(
+          Theme.of(tester.element(find.byType(ChatScreen))).brightness,
+          brightness,
+        );
+        await _accessibilityChecks(tester);
+        await _tap(tester, 'Review shop details');
+        await _tap(tester, 'Generate preview');
+        _expectNotice(tester, 'Enter a shop name.');
+        await _accessibilityChecks(tester);
+      },
+      variant: TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.windows,
+      }),
+    );
+  }
+
+  testWidgets('Tab follows the toolbar and composer in both directions', (
+    tester,
+  ) async {
+    await _openChat(tester, _Workspace());
+    final input = find.byType(EditableText);
+    for (final control in [
+      find.byTooltip('Open navigation menu'),
+      find.byTooltip('App and speech language'),
+      find.byTooltip('New draft'),
+      find.byTooltip('Record audio'),
+      input,
+      find.byTooltip('Create draft'),
+    ]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(control), isSemantics(isFocused: true));
+    }
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(input), isSemantics(isFocused: true));
+  });
+
+  testWidgets('Tab reaches draft fields and each product has distinct labels', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(720, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _openChat(
+      tester,
+      _Workspace({
+        'draft': {
+          'shop_name': 'Cafe',
+          'category': 'food',
+          'products': [
+            {'name': 'Tea'},
+            {'name': 'Cake'},
+          ],
+        },
+      }),
+    );
+    await _tap(tester, 'Review shop details');
+    await tester.tap(_field('shop_name'));
+    final menus = find.byType(DropdownButtonFormField<String>);
+    for (final control in [
+      _field('description'),
+      menus.first,
+      menus.last,
+      _field('product').first,
+      find.byIcon(Icons.remove_circle_outline).first,
+      _field('price').first,
+      _field('currency').first,
+      _field('product').last,
+    ]) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(control), isSemantics(isFocused: true));
+    }
+    for (final field in ['Item name', 'Remove', 'Price', 'Currency']) {
+      for (final index in [1, 2]) {
+        expect(find.bySemanticsLabel('Item $index · $field'), findsOneWidget);
+      }
+    }
+    await tester.tap(find.byTooltip('Remove').first);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(_field('product')),
+      isSemantics(label: 'Item 1 · Item name', value: 'Cake'),
+    );
+  });
+
+  for (final locale in languages.keys) {
+    final copy = VoiceFrontCopy(locale);
+    testWidgets('empty chat and request errors at 200% in $locale', (
+      tester,
+    ) async {
+      _largeTextPhone(tester);
+      await http.runWithClient(
+        () async {
+          await _openChat(
+            tester,
+            _Workspace({
+              'issues': [null],
+            }),
+            locale: locale,
+          );
+          expect(
+            find.text(copy.text('describe')).hitTestable(),
+            findsOneWidget,
+          );
+          final field = find.byType(EditableText);
+          await tester.enterText(field, 'Tea\nCoffee\nMilk\nCake');
+          tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getSemantics(field),
+            isSemantics(
+              isTextField: true,
+              label: copy.text('description'),
+              value: 'Tea\nCoffee\nMilk\nCake',
+            ),
+          );
+          final send = find.byTooltip(copy.text('send'));
+          await tester.tap(send);
+          await tester.pumpAndSettle();
+          _expectNotice(tester, copy.text('rateLimit'));
+          expect(find.textContaining('internal detail'), findsNothing);
+          expect(send.hitTestable(), findsOneWidget);
+          expect(tester.getBottomRight(send).dy, lessThanOrEqualTo(568 - 240));
+          await tester.ensureVisible(find.text(copy.text('storage')));
+          await tester.pumpAndSettle();
+          _expectNotice(tester, copy.text('storage'));
+        },
+        () => MockClient(
+          (_) async => _json({'message': 'internal detail'}, status: 429),
+        ),
+      );
+    });
+
+    testWidgets(
+      'draft validation and stacked price fields at 200% in $locale',
+      (tester) async {
+        _largeTextPhone(tester);
+        final storage = _Workspace({
+          'draft': {
+            'shop_name': '',
+            'category': 'electronics',
+            'products': [
+              {'name': 'Tea'},
+            ],
+          },
+        });
+        await _openChat(tester, storage, locale: locale);
+        await _tap(tester, copy.text('review'));
+        await tester.ensureVisible(find.text(copy.text('generate')));
+        await _tap(tester, copy.text('generate'));
+        _expectNotice(tester, copy.text('nameRequired'));
+        await tester.enterText(_field('shop_name'), 'Tea');
+        await tester.pumpAndSettle();
+        expect(find.text(copy.text('nameRequired')), findsNothing);
+        await tester.scrollUntilVisible(
+          _field('price'),
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getBottomLeft(_field('price')).dy,
+          lessThanOrEqualTo(tester.getTopLeft(_field('currency')).dy),
+        );
+        expect(
+          tester.getSemantics(_field('price')),
+          isSemantics(label: '${copy.text('item')} 1 · ${copy.text('price')}'),
+        );
+        tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+        await tester.enterText(_field('price'), '25');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text(copy.text('save')));
+        await _tap(tester, copy.text('save'));
+        expect(storage.data['draft']['products'].single['price'], 25);
+      },
+    );
+
+    testWidgets('preview fallback is announced at 200% in $locale', (
+      tester,
+    ) async {
+      _largeTextPhone(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: StorefrontPreviewScreen(
+            version: StorefrontVersion.fromJson(_stored('v1')),
+            copy: copy,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      _expectNotice(tester, copy.text('previewUnavailable'));
+      expect(find.text(copy.text('publish')), findsNothing);
+    });
+  }
+
+  testWidgets('preview mode exposes its selection and changes the page width', (
+    tester,
+  ) async {
+    _largeTextPhone(tester);
+    const page = SizedBox(key: ValueKey('page'));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme(),
+        home: Scaffold(
+          body: PreviewViewport(
+            copy: const VoiceFrontCopy('mr'),
+            footer: const SelectionArea(
+              child: Text('https://example.org/storefronts/version/index.html'),
+            ),
+            child: page,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final mobile = find.text('मोबाईल');
+    final desktop = find.text('डेस्कटॉप');
+    expect(tester.getSemantics(mobile), isSemantics(isSelected: true));
+    expect(tester.getSize(find.byWidget(page)).width, 320);
+    await tester.tap(desktop);
+    await tester.pumpAndSettle();
+    expect(tester.getSemantics(desktop), isSemantics(isSelected: true));
+    expect(tester.getSemantics(mobile), isSemantics(isSelected: false));
+    expect(tester.getSize(find.byWidget(page)).width, 1024);
+    expect(tester.getSize(find.byWidget(page)).height, greaterThan(0));
+  });
 }
 
 void _draftTests() {
@@ -688,6 +972,18 @@ void _requestTests() {
       await tester.tap(find.byTooltip('Create draft'));
       await tester.pump();
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byType(LinearProgressIndicator)),
+        isSemantics(label: 'Reading shop details', isLiveRegion: true),
+      );
+      final message = find.descendant(
+        of: find.byType(SelectionArea),
+        matching: find.text('My shop'),
+      );
+      expect(
+        tester.getSemantics(message),
+        isSemantics(label: 'My shop', isTextField: false),
+      );
       await tester.pump(const Duration(seconds: 31));
       await tester.pumpAndSettle();
       expect(find.textContaining('The request timed out.'), findsOneWidget);
@@ -734,6 +1030,19 @@ void _requestTests() {
               matching: find.byType(TextField),
             );
             expect(tester.widget<TextField>(field).obscureText, isTrue);
+            final keyInput = find.descendant(
+              of: field,
+              matching: find.byType(EditableText),
+            );
+            expect(
+              tester.getSemantics(keyInput),
+              isSemantics(
+                label: 'Operator key',
+                isTextField: true,
+                isObscured: true,
+                isFocused: true,
+              ),
+            );
             if (outcome == 'cancelled') {
               await _tap(tester, 'Cancel');
               expect(sent, hasLength(1));
