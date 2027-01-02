@@ -1,5 +1,5 @@
 {
-  "recorded_at": "2027-01-02T10:18:41+00:00",
+  "recorded_at": "2027-01-02T16:36:49+00:00",
   "python": "3.14.3",
   "platform": "Windows-11-10.0.26300-SP0",
   "missing_dependencies": [],
@@ -7,84 +7,91 @@
     "nlp": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "37 passed in 1.05s",
+      "summary": "37 passed in 3.48s",
       "tail": [
         ".....................................                                    [100%]",
-        "37 passed in 1.05s"
+        "37 passed in 3.48s"
       ]
     },
     "layout": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "11 passed in 2.19s",
+      "summary": "11 passed in 8.06s",
       "tail": [
         "...........                                                              [100%]",
-        "11 passed in 2.19s"
+        "11 passed in 8.06s"
       ]
     },
     "qa": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "39 passed in 2.70s",
+      "summary": "39 passed in 4.38s",
       "tail": [
         ".......................................                                  [100%]",
-        "39 passed in 2.70s"
+        "39 passed in 4.38s"
       ]
     },
     "publish": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "35 passed in 1.06s",
+      "summary": "35 passed in 2.98s",
       "tail": [
         "...................................                                      [100%]",
-        "35 passed in 1.06s"
+        "35 passed in 2.98s"
       ]
     },
     "asr": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "36 passed in 0.91s",
+      "summary": "36 passed in 2.19s",
       "tail": [
         "....................................                                     [100%]",
-        "36 passed in 0.91s"
+        "36 passed in 2.19s"
       ]
     },
     "e2e": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "14 passed, 4 skipped in 14.40s",
+      "summary": "14 passed, 4 skipped in 42.59s",
       "tail": [
         ".........s..s..ss.                                                       [100%]",
-        "14 passed, 4 skipped in 14.40s"
+        "=========================== short test summary info ===========================",
+        "SKIPPED [1] test_integration_checkpoint.py:167: set RUN_BROWSER_PIPELINE=1 with Chromium and axe-core installed",
+        "SKIPPED [1] test_lighthouse_ci.py:63: set LIGHTHOUSE=1 with the lighthouse CLI installed",
+        "SKIPPED [1] test_versioned_publish.py:82: set RUN_BROWSER_PIPELINE=1 with Chromium and axe-core installed",
+        "SKIPPED [1] test_versioned_publish.py:162: set RUN_BROWSER_PIPELINE=1 with Chromium and axe-core installed",
+        "14 passed, 4 skipped in 42.59s"
       ]
     },
     "contract": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "93 passed in 11.76s",
+      "summary": "102 passed in 49.22s",
       "tail": [
-        "........................................................................ [ 77%]",
-        ".....................                                                    [100%]",
-        "93 passed in 11.76s"
+        "........................................................................ [ 70%]",
+        "..............................                                           [100%]",
+        "102 passed in 49.22s"
       ]
     },
     "layout-security": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "49 passed in 0.63s",
+      "summary": "49 passed in 2.11s",
       "tail": [
         ".................................................                        [100%]",
-        "49 passed in 0.63s"
+        "49 passed in 2.11s"
       ]
     },
     "security": {
       "status": "pass",
       "exit_code": 0,
-      "summary": "96 passed, 1 skipped in 2.84s",
+      "summary": "96 passed, 1 skipped in 5.22s",
       "tail": [
         ".............s.......................................................... [ 74%]",
         ".........................                                                [100%]",
-        "96 passed, 1 skipped in 2.84s"
+        "=========================== short test summary info ===========================",
+        "SKIPPED [1] test_container_hardening.py:145: Docker daemon unavailable; Compose config and static hardening verified; record B-014 honestly and run build/runtime on a Docker-capable host",
+        "96 passed, 1 skipped in 5.22s"
       ]
     }
   }
