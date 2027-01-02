@@ -154,6 +154,13 @@
       "cmd": ["python", "-m", "pytest", "services/nlp-service/tests", "-q"],
       "skip_if": null
     },
+    "SID-09-ASR": {
+      "title": "Verify offline ASR modes, unavailable upstream and timeout responses",
+      "owner": "Siddhesh",
+      "allowed_files": ["docs/proofs.json", "services/asr-service/core/whisper_engine.py"],
+      "cmd": ["python", "-m", "pytest", "services/asr-service/tests", "-q"],
+      "skip_if": null
+    },
     "SID-09-LATENCY": {
       "title": "Verify AAY-10 voice timeouts against the Flutter request paths",
       "owner": "Siddhesh",
