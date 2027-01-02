@@ -6,6 +6,8 @@
 
 **2 January 2027 · Open · Integration review by Siddhesh.** The original tracker records **48/48 completed**. Aayush, Dhiren, Sarvesh and Siddhesh each have **12/12**. [PR #5](https://github.com/sid17905/VoiceFront-Store/pull/5) merged `DHI-06` through `DHI-12` into `main`. The Android rehearsal remains a separate evidence gap under B-018.
 
+Siddhesh rechecked the integrated candidate from `ac1606b8e4908498d3910734de6d9ba2e98fb28e`: contracts `93 passed`, E2E/security `110 passed, 5 skipped`, all nine suite groups green after the optional-SDK fixes, and the registered `SID-09-FACTS`, `SID-09-LATENCY`, `SID-10-PROOFS`, `SID-10-FLUTTER` and `SID-10-COMPOSE` proofs exited `0`. The measured offline timeout audit passed; live voice remains `BLOCKED` under B-005/B-017 and the Android rehearsal under B-018. See [Phase 0 Siddhesh evidence](../../../../VoiceFront_Development_Plan/TRACKING/PHASE_0_SIDDHESH_STABILIZATION_EVIDENCE.md).
+
 - The shared starting commit for all four owners is `0821b8957e6238f327bd543c2ab459ea53cc5604` on `main`.
 - The reviewed candidate is `e0e382bd8b86ea91036da0d52625b5687aac1537`. GitHub Actions passed 9/9 jobs on both [5dbcf96](https://github.com/sid17905/VoiceFront-Store/actions/runs/53253891706) and [e0e382b](https://github.com/sid17905/VoiceFront-Store/actions/runs/53256412712). Only the verifier, its tests and the proof registry changed between those checkpoints.
 
@@ -48,7 +50,7 @@ Historical snapshot before PR #5. All seven items listed below have since merged
 
 | Phase | Status | Contributors | Review evidence |
 |---|---|---|---|
-| [0 · Carry-forward](../INTEGRATION/DEPENDENCY_TRACKER.md#phase-0) | Open | [Aayush](../PHASE_EXECUTION/0/aayush.md) · [Dhiren](../PHASE_EXECUTION/0/dhiren.md) · [Sarvesh](../PHASE_EXECUTION/0/sarvesh.md) · [Siddhesh](../PHASE_EXECUTION/0/siddhesh.md) | [Checks and open items](#phase-0-handoff) |
+| [0 · Carry-forward](../INTEGRATION/DEPENDENCY_TRACKER.md#phase-0) | Open (offline recheck green; external limits remain) | [Aayush](../PHASE_EXECUTION/0/aayush.md) · [Dhiren](../PHASE_EXECUTION/0/dhiren.md) · [Sarvesh](../PHASE_EXECUTION/0/sarvesh.md) · [Siddhesh](../PHASE_EXECUTION/0/siddhesh.md) | [Checks and open items](#phase-0-handoff) · [Siddhesh evidence](../../../../VoiceFront_Development_Plan/TRACKING/PHASE_0_SIDDHESH_STABILIZATION_EVIDENCE.md) |
 | [1 · Baseline and proof integrity](../INTEGRATION/DEPENDENCY_TRACKER.md#phase-1) | Planned | [Aayush](../PHASE_EXECUTION/1/aayush.md) · [Dhiren](../PHASE_EXECUTION/1/dhiren.md) · [Sarvesh](../PHASE_EXECUTION/1/sarvesh.md) · [Siddhesh](../PHASE_EXECUTION/1/siddhesh.md) | Pending |
 | [2 · Merchant information](../INTEGRATION/DEPENDENCY_TRACKER.md#phase-2) | Planned | [Aayush](../PHASE_EXECUTION/2/aayush.md) · [Dhiren](../PHASE_EXECUTION/2/dhiren.md) · [Sarvesh](../PHASE_EXECUTION/2/sarvesh.md) · [Siddhesh](../PHASE_EXECUTION/2/siddhesh.md) | Pending |
 | [3 · Speech and localization](../INTEGRATION/DEPENDENCY_TRACKER.md#phase-3) | Planned | [Aayush](../PHASE_EXECUTION/3/aayush.md) · [Dhiren](../PHASE_EXECUTION/3/dhiren.md) · [Sarvesh](../PHASE_EXECUTION/3/sarvesh.md) · [Siddhesh](../PHASE_EXECUTION/3/siddhesh.md) | Pending |
