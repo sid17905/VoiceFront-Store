@@ -35,6 +35,7 @@ temp_fresh/
 # Editors / OS
 .idea/
 .vscode/
+/.claude/settings.local.json
 *.iml
 .DS_Store
 Thumbs.db
@@ -64,6 +65,10 @@ data/design-reference/*/page.html
 
 # Local state written by the verifier
 docs/state.json
+
+# Local test runs, browser profiles and integration scratch files
+/.tmp/
+/services/layout-service/.tmp/
 
 # Test/runtime databases
 *.db
