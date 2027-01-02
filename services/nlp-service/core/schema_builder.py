@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import re
 import time
 import unicodedata
@@ -149,24 +150,40 @@ def _heuristic_fallback_extractor(prompt: str) -> dict[str, Any]:
         if len(unique) == 1:
             contact[field] = unique.pop()
 
-    # Extract products from explicit price mentions.
-    # Two shapes occur in real prompts:
-    #   "Sourdough Bread for Rs 180"   (keyword between name and price)
-    #   "smart watches 2500"           (name then bare number)
+    return {
+        "shop_name": shop_name or "Storefront",
+        "category": category,
+        "description": "",
+        "products": _priced_products(_ascii_digits(prompt)),
+        "hours": [hours_match.group(1).strip()] if hours_match else [],
+        "location": {"city": city} if city else None,
+        "contact": contact,
+        "source": "fallback",
+    }
+
+
+# Accept complete ungrouped, international and Indian amounts. A malformed
+# group must not be interpreted as a smaller price ending at the first comma.
+_AMOUNT = r"(?:\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+_PRICE = re.compile(
+    r"(?<!\S)(?:(?P<link>for|at|costs?|price)[ \t]+)?"
+    r"(?:(?P<currency>rs\.?|inr|₹|rupees?|रुपये|रु\.?|usd|\$|eur|€|gbp|£)[ \t]*)?"
+    rf"(?P<amount>{_AMOUNT})(?!\w|[.,:]\d)",
+    re.IGNORECASE,
+)
+# The danda and double danda (U+0964 and U+0965) end a clause.
+_LETTERS = r"A-Za-z\u0900-\u0963\u0970-\u097f"
+_NAME = re.compile(rf"[{_LETTERS}][{_LETTERS}0-9 \t'&-]*$")
+_CURRENCIES = {
+    "usd": "USD", "$": "USD", "eur": "EUR", "€": "EUR", "gbp": "GBP", "£": "GBP",
+    "inr": "INR", "₹": "INR", "rs": "INR", "rs.": "INR",
+    "rupee": "INR", "rupees": "INR", "रुपये": "INR", "रु": "INR", "रु.": "INR",
+}
+
+
+def _priced_products(prompt: str) -> list[dict[str, Any]]:
+    """Bind each price to its preceding name once, in source order."""
     products: list[dict[str, Any]] = []
-    normalized = _ascii_digits(prompt)
-    keyword_pairs = re.findall(
-        r"([A-Za-z\u0900-\u0963\u0970-\u097f][A-Za-z\u0900-\u0963\u0970-\u097f \t'&-]*?)"
-        r"\s+(?:for\s+|at\s+|costs?\s+|price\s+)?"
-        r"(rs\.?|inr|₹|rupees?|रुपये|रु\.?|usd|\$|eur|€|gbp|£)\s*"
-        r"(\d+(?:\.\d+)?)(?!\d|\.\d)",
-        normalized,
-        re.IGNORECASE,
-    )
-    bare_pairs = re.findall(
-        r"([A-Za-z][A-Za-z\s'&-]{2,40}?)\s+(\d{2,7}(?:\.\d+)?)(?!\d)",
-        normalized,
-    )
 
     # Words that begin a clause rather than a product name.
     STOP_PREFIX = ("and", "we", "our", "with", "selling", "sells", "sell",
@@ -177,45 +194,47 @@ def _heuristic_fallback_extractor(prompt: str) -> dict[str, Any]:
 
     seen: set[str] = set()
 
-    def add(name: str, price: str, currency: str = "INR") -> None:
-        clean = re.sub(r"\s+", " ", name).strip(" ,.-'&")
-        clean = re.split(r"\b(?:sells?|selling|offers?|offering)\s+", clean, flags=re.I)[-1]
-        clean = re.sub(r"\s+(?:for|at|rs|rupees?)$", "", clean, flags=re.I)
+    start = 0
+    for match in _PRICE.finditer(prompt):
+        currency = (match["currency"] or "").lower()
+        raw = match["amount"].replace(",", "")
+        if not currency:
+            # A bare number inside a model name, phone number or time is not a price.
+            digits = len(raw.partition(".")[0])
+            if digits > 7 or (digits < 2 and not match["link"]):
+                continue
+            if not re.match(
+                r"[ \t]*(?:$|[\r\n,.;!?।]|\b(?:and|or|with|rupees?)\b)",
+                prompt[match.end():],
+                re.IGNORECASE,
+            ):
+                continue
+        name = _NAME.search(prompt[start:match.start()].rstrip())
+        start = match.end()
+        if not name:
+            continue
+        clean = re.sub(r"\s+", " ", name.group()).strip(" ,.-'&")
+        clean = re.split(r"\b(?:sells?|selling|offers?|offering)\s+", clean, flags=re.IGNORECASE)[-1]
         words = clean.split()
         while words and words[0].lower() in STOP_PREFIX:
             words.pop(0)
         clean = " ".join(words)
         if len(clean) < 2 or len(clean.split()) > 6:
-            return
+            continue
         if any(w in clean.lower().split() for w in BLOCK):
-            return
-        key = clean.lower()
-        if key in seen:
-            return
+            continue
+        key = _searchable(clean)
+        price = float(raw)
+        if key in seen or not math.isfinite(price):
+            continue
         seen.add(key)
         products.append({
             "name": clean[0].upper() + clean[1:],
-            "price": float(price),
-            "currency": currency,
+            "price": price,
+            "currency": _CURRENCIES.get(currency, "INR"),
             "is_suggested": False,
         })
-
-    currencies = {"usd": "USD", "$": "USD", "eur": "EUR", "€": "EUR", "gbp": "GBP", "£": "GBP"}
-    for name, currency, price in keyword_pairs:
-        add(name, price, currencies.get(currency.lower(), "INR"))
-    for name, price in bare_pairs:
-        add(name, price)
-
-    return {
-        "shop_name": shop_name or "Storefront",
-        "category": category,
-        "description": "",
-        "products": products,
-        "hours": [hours_match.group(1).strip()] if hours_match else [],
-        "location": {"city": city} if city else None,
-        "contact": contact if contact else {},
-        "source": "fallback"
-    }
+    return products
 
 
 def _ascii_digits(value: str) -> str:
@@ -234,30 +253,39 @@ def _searchable(value: str) -> str:
 def _check_model_facts(spec: StorefrontSpec, prompt: str) -> list[dict[str, str]]:
     """Flag values that need a merchant check before they are displayed as facts."""
     prompt = _ascii_digits(prompt)
-    numbers = {
-        float(value.replace(",", ""))
-        for value in re.findall(r"\d+(?:,\d{2,3})*(?:\.\d+)?", prompt)
-    }
+    expected = {_searchable(p["name"]): p for p in _priced_products(prompt)}
     issues: list[dict[str, str]] = []
     searchable = f" {_searchable(prompt)} "
     if f" {_searchable(spec.shop_name)} " not in searchable:
         issues.append({"field": "shop_name", "reason": "confirm the shop name against the brief"})
     grounded_products = []
-    for index, item in enumerate(spec.products):
-        if f" {_searchable(item.name)} " not in searchable:
+    seen: set[str] = set()
+    for item in spec.products:
+        key = _searchable(_ascii_digits(item.name))
+        if not key or key in seen or f" {key} " not in searchable:
             issues.append({"field": "products", "reason": "confirm the catalog against the brief"})
             continue
+        seen.add(key)
+        reference = expected.pop(key, None)
+        index = len(grounded_products)
         grounded_products.append(item)
-        if item.price is None:
+        if reference is None and item.price is None:
             continue
-        try:
-            supported = float(_ascii_digits(str(item.price)).replace(",", "")) in numbers
-        except ValueError:
-            supported = False
-        if not supported:
+        raw = _ascii_digits(str(item.price)).strip()
+        if (
+            reference is None
+            or not re.fullmatch(_AMOUNT, raw)
+            or float(raw.replace(",", "")) != reference["price"]
+            or _CURRENCIES.get(item.currency.strip().lower()) != reference["currency"]
+        ):
             item.price = None
-            issues.append({"field": f"products.{index}.price", "reason": "confirm price against the brief"})
+            issues.append({"field": f"products.{index}.price", "reason": "confirm this product's price and currency"})
+        else:
+            item.price = reference["price"]
+            item.currency = reference["currency"]
     spec.products = grounded_products
+    if expected:
+        issues.append({"field": "products", "reason": "confirm missing products against the brief"})
     if spec.contact:
         for field, label in (
             ("phone", r"phone|call|contact|फ़ोन|फोन|संपर्क"),
