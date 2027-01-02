@@ -17,7 +17,7 @@
 | `docker-compose -f infra/docker/docker-compose.dev.yml config --quiet` | exit `0` | PASS (configuration only) |
 | `docker info` | exit `1` (no daemon) | BLOCKED (`B-014`) |
 | `terraform` / `aws` CLIs | absent | BLOCKED (`B-016`) |
-| `RUN_BROWSER_PIPELINE=1 QA_CHROMIUM_CHANNEL=chrome python -m pytest tests/e2e/test_versioned_publish.py -q -p no:cacheprovider` | `2 passed` (Phase 4 run on same candidate) | PASS (stubbed AWS) |
+| `RUN_BROWSER_PIPELINE=1 QA_CHROMIUM_CHANNEL=chrome python -m pytest tests/e2e/test_versioned_publish.py -q -p no:cacheprovider` | `2 passed` in the [Phase 4 run](PHASE_4_SARVESH_STABILIZATION_EVIDENCE.md) at `75c0f5b`. Only two evidence reports changed through `68a36bb`. | PASS (stubbed AWS) |
 
 ## STAB-23 - Publish Failure Paths and Exact Bytes
 
@@ -34,8 +34,8 @@
 | Failed upload | `test_upload_bundle_raises_publish_error_on_client_error` -> `PUBLISH_S3_FAILED` | PASS |
 | Invalidation timeout fails closed | `test_publish_storefront_fails_closed_if_invalidation_never_completes` -> 502, no live URL | PASS |
 | Success only after confirmed invalidation | `test_publish_storefront_returns_live_url_only_after_invalidation_confirmed`; `...orders_upload_invalidation_and_poll` | PASS |
-| Repeat operation | router check: two publishes of `v1` both `200` with the same URL; uploader called twice (same key overwritten); `CallerReference` is deterministic (`publish-<sha256(paths)>`) | PASS (idempotent same-version republish) |
-| Repaired revision selection | browser E2E: deterministic and reused repair produce a new version; only the repaired version is published | PASS |
+| Repeat operation | Two stub publishes of `v1` returned 200 and the same URL. The uploader ran twice. CloudFront uses a deterministic `CallerReference` for the path list. | Repeated stub result only |
+| Repaired revision selection | Both repair paths generated a new ID. The test published the audited revision and compared the uploaded bytes. The [recovery guide](PHASE_8_SARVESH_STABILIZATION_EVIDENCE.md) covers a repair with remaining critical findings. | PASS for the exercised path |
 
 ## STAB-22 - Container Runtime (BLOCKED)
 
@@ -50,6 +50,6 @@
 
 - `B-014` (Docker daemon), `B-006` (live AWS), `B-016` (Terraform/AWS CLI), `B-003` (browser channel) remain.
 
-## Next Eligible Task
+## Handoff
 
-Phase 7 (Journeys, reliability and usability): STAB-29 repeated/concurrent workflow observations, which depends on STAB-27/STAB-28 (not present).
+Siddhesh verified the application paths with `git diff --exit-code 75c0f5b 68a36bb -- services packages tests voicefront`. The [Phase 6 gate](../../docs/v2/2027-01-01/INTEGRATION/DEPENDENCY_TRACKER.md#phase-6) still needs STAB-21, runtime and human staging evidence for the relevant delivery modes.
