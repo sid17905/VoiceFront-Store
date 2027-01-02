@@ -404,7 +404,7 @@ def _render_json_ld(spec: dict[str, Any]) -> Markup:
                     "price": p.get("price"),
                     "priceCurrency": p.get("currency", "INR"),
                 }
-                for p in spec["products"][:50]
+                for p in spec["products"]
                 if isinstance(p, dict)
             ],
         }

@@ -50,6 +50,20 @@ def test_jsonld_type_is_category_specific(category):
     assert f'"@type": "{expected}"' in LD_RE.findall(html)[0]
 
 
+@pytest.mark.parametrize("count", [50, 51, 60])
+def test_jsonld_preserves_the_complete_catalog(count):
+    products = [
+        {"name": f"Tea {i}", "price": i + 0.5, "currency": "INR" if i % 2 else "USD"}
+        for i in range(count)
+    ]
+    html = render("food", spec(products=products), get_palette("food"))
+    offers = json.loads(LD_RE.findall(html)[0])["hasOfferCatalog"]["itemListElement"]
+    assert [
+        (offer["itemOffered"]["name"], offer["price"], offer["priceCurrency"])
+        for offer in offers
+    ] == [(p["name"], p["price"], p["currency"]) for p in products]
+
+
 def test_script_terminator_is_neutralised():
     html = render(
         "food",
