@@ -113,6 +113,13 @@
       "cmd": ["flutter", "analyze", "--no-pub", "--fatal-infos", "voicefront"],
       "skip_if": ["flutter", "--version"]
     },
+    "SID-10-FLUTTER": {
+      "title": "Check Flutter launcher resolution for the F1 probe and analyzer",
+      "owner": "Siddhesh",
+      "allowed_files": ["docs/proofs.json", "scripts/verify_step.py", "tests/contract/test_verify_step.py"],
+      "cmd": ["python", "-m", "pytest", "tests/contract/test_verify_step.py", "-q"],
+      "skip_if": null
+    },
     "T7": {
       "title": "pytest.ini restricts collection",
       "cmd": ["python", "scripts/check_invariants.py", "--rule", "testpaths"],
