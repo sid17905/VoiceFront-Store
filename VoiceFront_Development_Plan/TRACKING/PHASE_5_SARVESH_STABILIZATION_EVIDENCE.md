@@ -5,7 +5,7 @@
 - **Branch:** `Sarvesh`
 - **Candidate revision:** `8268e6f` (contains `5dbcf96`; `main` untouched)
 - **Phase:** 5 - Rendering and verified repair
-- **Assignment:** Owned checks STAB-19 (audit the 19 active QA rules) and STAB-21 (SQLite patch reuse). Both formally depend on STAB-18 / STAB-20 (Dhiren), whose evidence is not present in this tree; independent measurements below are recorded as such and do not claim the dependency is closed.
+- Sarvesh coordinates STAB-19 after Dhiren’s STAB-18 and STAB-21 after Aayush’s STAB-20. These measurements support independent review while both dependencies remain open.
 
 ## Measured Results
 
@@ -19,6 +19,10 @@
 | `repair_document(fixture-bad, detected rules)` | `15.0 ms`; re-audit `40` findings in `1688 ms` | Measured |
 
 ## STAB-19 - 19 Active Rule Audit
+
+**Replay by Siddhesh at `8263aa0`** · From `services/qa-service`, make the root `packages` directory importable, set `QA_CHROMIUM_CHANNEL=chrome` and point `QA_AXE_CORE_PATH` at the local axe-core 4.14.0 script. Use `core.detect_engine.load_rules()` once. Read the unchanged `fixture-good.html` and `fixture-bad.html` under `data/seed/rendered_bundles`. Run `detect_violations(html, rules=rules)` on each at the default widths 320, 375, 768, 1024 and 1440. Pass the bad page and the set of detected rule IDs to `core.repair_engine.repair_document`. Audit the returned HTML again and group findings by rule ID.
+
+The replay loaded 19 rules and reproduced 10, 65 and 40 findings respectively. Five target-size findings remained and five new storefront-action findings appeared. The comparison describes a rejected candidate. None of these counts establishes a passing repair.
 
 Inventory verified by `load_rules()` and `test_active_rule_inventory_is_19...`: 19 rules, 10 axe-core + 9 custom. "Auto" = deterministic fixer in `services/qa-service/core/repair_engine.py:FIXERS`; "Manual" = `MANUAL_RULES` or no fixer (`fixer is None`). Violating counts are per 5 viewport widths.
 
@@ -48,10 +52,10 @@ Inventory verified by `load_rules()` and `test_active_rule_inventory_is_19...`: 
 
 ### STAB-19 Findings
 
-- **P5-1 (STAB-18, owner Dhiren):** `data/seed/rendered_bundles/fixture-good.html` is not offline-clean: its external `https://via.placeholder.com/150` image is aborted by the resource policy, producing `structural-broken-image-001` + `structural-console-error-001` (10 findings). It is a false-positive case for those two rules and should not be used as a clean baseline without an offline image.
+- **P5-1** · The good fixture requests an external image. Blocking that request really does leave a missing image and console errors. Keep this resource-policy case distinct from a clean offline example.
 - **P5-2 (STAB-19/STAB-20):** `_fix_target_size` (`repair_engine.py:_TARGET_CSS`) adds `min-width/min-height: 24px` to `a, button, ...` but does not set `display: inline-block`; inline anchors and the 10px `.tiny-btn` remain flagged, so the fixer reports `repaired=True` yet re-audit still finds `wcag-2.2-aa-target-size-001`.
 - **P5-3 (STAB-20):** the empty-link fixer rewrites `href=""` to `#contact`; when the page has no `#contact` element this introduces a new `structural-storefront-actions-001` finding. `run_qa` correctly rejects the candidate because `after - previous` is non-empty (`services/qa-service/routers/qa.py:108-117`), so the acceptance gate holds; the fixer alone would regress.
-- **No violating fixture in the seed set** for 6 rules: `structural-table-headers-001`, `wcag-2.2-aa-color-only-001`, `wcag-2.2-aa-form-label-001`, `wcag-2.2-aa-heading-order-001`, `wcag-2.2-aa-link-text-001` (and `structural-storefront-actions-001` only appears post-repair). Their detection is covered by unit mocks, not a real browser fixture.
+- **Fixture coverage** · Five rules had no violating example in the two original fixtures. They cover table headers, color-only cues, form labels, heading order and link text. The storefront-action violation appeared only in the repaired candidate.
 
 ## STAB-21 - SQLite Patch Reuse (measured)
 
@@ -72,9 +76,9 @@ Isolated `QA_HISTORY_PATH` temp DB; `learn_patch` / `recalled_patches` / `histor
 
 ## Blockers / Dependencies
 
-- STAB-18 and STAB-20 evidence from Dhiren is not present in this tree; STAB-19/STAB-21 are recorded as independent measurements with the dependency still open.
+- The [Phase 5 tracker](../../docs/v2/2027-01-01/INTEGRATION/DEPENDENCY_TRACKER.md#phase-5) still requires STAB-18 and STAB-20 before the respective dependent checks can close.
 - `B-003`, `B-006`, `B-014`, `B-016` remain.
 
-## Next Eligible Task
+## Handoff
 
-Phase 6 (Publishing and deployment): STAB-22 is blocked by `B-014` (Docker); STAB-23 checks audited bytes and failure paths; STAB-24 is blocked by `B-006`/`B-016`.
+Sarvesh should verify connection cleanup alongside the SQLite checks. The [Windows recovery recheck](PHASE_8_SARVESH_STABILIZATION_EVIDENCE.md) observed a temporary database handle that remained open until garbage collection. The [publishing observations](PHASE_6_SARVESH_STABILIZATION_EVIDENCE.md) remain conditional on STAB-21.
