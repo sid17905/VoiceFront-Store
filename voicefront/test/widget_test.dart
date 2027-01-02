@@ -1165,6 +1165,60 @@ void _versionTests() {
     expect(find.text('Run QA'), findsOneWidget);
   });
 
+  testWidgets('a missing bundle allows immediate preview regeneration', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(720, 1100));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final draft = {
+      'shop_name': 'Sun Cafe',
+      'category': 'food',
+      'products': [
+        {'name': 'Tea', 'price': 99.5},
+      ],
+    };
+    final storage = _Workspace({
+      'draft': draft,
+      'issues': ['contact.phone'],
+      'versions': [
+        {..._stored('v1', _pass), 'spec': draft},
+      ],
+    });
+    final requests = <http.Request>[];
+    await http.runWithClient(
+      () async {
+        await _openChat(tester, storage);
+        await _tap(tester, 'Publish');
+        expect(
+          find.textContaining('This version is unavailable.'),
+          findsOneWidget,
+        );
+        expect(_publishFor(tester, 'v1').onPressed, isNull);
+        await _tap(tester, 'Review shop details');
+        expect(find.text('Generate preview').hitTestable(), findsOneWidget);
+        await _tap(tester, 'Generate preview');
+      },
+      () => MockClient((request) async {
+        requests.add(request);
+        return switch (request.url.port) {
+          8005 => _json({
+            'error_code': 'PUBLISH_BUNDLE_NOT_FOUND',
+          }, status: 404),
+          8003 => _json({'html': '<main>Tea</main>'}, version: 'v2'),
+          8004 => _json({'status': 'PASSED', 'qa_report': _pass}),
+          _ => throw StateError('Unexpected request'),
+        };
+      }),
+    );
+    expect(requests.map((r) => r.url.port), [8005, 8003, 8004]);
+    expect(jsonDecode(requests.first.body)['version_id'], 'v1');
+    expect(jsonDecode(requests[1].body)['products'], draft['products']);
+    expect(jsonDecode(requests.last.body)['version_id'], 'v2');
+    expect(storage.data['issues'], ['contact.phone']);
+    expect(_publishFor(tester, 'v1').onPressed, isNull);
+    expect(_publishFor(tester, 'v2').onPressed, isNotNull);
+  });
+
   testWidgets('damaged history and save errors leave the chat usable', (
     tester,
   ) async {

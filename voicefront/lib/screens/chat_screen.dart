@@ -335,8 +335,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }) async {
     final result = await Navigator.of(context).push<DraftEdit>(
       MaterialPageRoute(
-        builder: (_) =>
-            DraftScreen(spec: spec, locale: locale, copy: copy, issues: issues),
+        // Keep QA and publish notices on the previous route, even if a
+        // request finishes while the merchant is editing.
+        builder: (_) => ScaffoldMessenger(
+          child: DraftScreen(
+            spec: spec,
+            locale: locale,
+            copy: copy,
+            issues: issues,
+          ),
+        ),
       ),
     );
     if (!mounted || result == null) return;
