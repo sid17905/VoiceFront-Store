@@ -5,6 +5,8 @@ Writes tests/baseline.json. It records *facts*, not hopes: a suite that cannot
 run because a dependency is missing is recorded as "unavailable", never "pass".
 
 Run once before remediation (step G0), and again after each phase to see movement.
+Write the full report before returning failure for any missing dependency or
+suite without a passing exit status.
 """
 from __future__ import annotations
 
@@ -34,8 +36,9 @@ REQUIRED = ["pytest", "pydantic", "jinja2"]
 
 
 def probe(module: str) -> bool:
-    return subprocess.run([sys.executable, "-c", f"import {module}"],
-                          capture_output=True).returncode == 0
+    return subprocess.run(
+        [sys.executable, "-c", f"import {module}"], capture_output=True, check=False
+    ).returncode == 0
 
 
 def run_suite(name: str, cwd: Path, target: str) -> dict:
@@ -46,7 +49,7 @@ def run_suite(name: str, cwd: Path, target: str) -> dict:
         return {"status": "absent", "detail": f"{path} does not exist"}
     proc = subprocess.run(
         [sys.executable, "-m", "pytest", str(path), "-q", "--no-header", "-p", "no:cacheprovider"],
-        cwd=str(cwd), capture_output=True, text=True, timeout=900,
+        cwd=str(cwd), capture_output=True, text=True, timeout=900, check=False,
     )
     out = (proc.stdout + proc.stderr).strip().splitlines()
     tail = out[-1] if out else ""
@@ -86,6 +89,14 @@ def main() -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print(f"\nwrote {OUT.relative_to(ROOT)}")
+    if missing:
+        print("Missing dependencies:", ", ".join(missing))
+    suites = record["suites"]
+    if missing or not suites or any(
+        result["status"] != "pass" or result.get("exit_code") != 0
+        for result in suites.values()
+    ):
+        return 1
     return 0
 
 
