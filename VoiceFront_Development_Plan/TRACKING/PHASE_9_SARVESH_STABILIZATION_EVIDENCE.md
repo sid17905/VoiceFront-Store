@@ -11,18 +11,18 @@
 
 - No `CMP-01`, `CMP-02`, `CMP-03`, `CMP-04`, or `INT-01` evidence exists in `VoiceFront_Development_Plan/TRACKING/` (only `SAR-*`, `SID-*`, `DHI-*` and phase evidence files are present). Neither `docs/v2/2027-01-01/TRACKING/PROGRESS_TRACKER.md` nor `VoiceFront_Development_Plan/TRACKING/PROGRESS_TRACKER.md` records these IDs.
 - `CMP-05` and `INT-02` are proposed IDs; neither is registered in `scripts/verify_step.py --list`. There is no registered proof to run for either.
-- **Status:** `CMP-05` = **BLOCKED** by `CMP-04`; `INT-02` = **BLOCKED** by `INT-01`/`CMP-02`. Independent authorized inspection is recorded below so the shared evidence is usable once the prerequisites land.
+- **CMP-05 and INT-02 remain blocked.** CMP-05 requires CMP-04 and must wait for INT-04 before final acceptance. INT-02 requires INT-01 and CMP-02. See the [dependency order](../../docs/v2/2027-01-01/INTEGRATION/DEPENDENCY_TRACKER.md#phase-9).
 
 ## CMP-05 - Independent Review (Deduplication, Contracts, Provenance)
 
 ### Inventory and duplication
 
-Read-only scan of `data/component-library` (84 JSON files, 5 categories, 4 sections):
+Siddhesh checked the inventory on `8263aa0`. Read the JSON files one section below `data/component-library`, count exact `html` strings and `(html, css)` pairs, then group by `reviewed_by` and inspect the two provenance source fields. This reproduced the following body and pair counts, 59 harvester records and 59 pairs of null source fields.
 
 - 84 APPROVED records reduce to **28 distinct HTML bodies** and **29 distinct HTML/CSS pairs**; **56 records are extra HTML copies**.
 - Duplicate HTML groups: `contact` 11 files, `hero` 20 files, `nav` 15 files, `nav` (`food-center.json`, `food-classic.json`) 2 files, `product_grid` 13 files.
 - Per category-section distinct HTML / total: `nav` food 2/3, apparel 2/4, electronics 2/4, pharmacy 2/4, services 2/7; `hero` food 3/5, apparel 2/4, electronics 2/5, pharmacy 2/6, services 2/6; `product_grid` food 3/3, apparel 2/2, electronics 2/4, pharmacy 2/5, services 2/5; `contact` food 3/3, apparel 2/3, electronics 2/2, pharmacy 2/3, services 2/6.
-- `services/layout-service/core/component_picker.py:_load_variants` (lines 22-46) only filters on `category`, `review_status == "APPROVED"` and `section_type`; it does **not** deduplicate. `pick_components` (lines 49-77) returns `variants[0]` (line 66) or `random.choice` (line 64). Deduplication and authoring distinct patterns (Dhiren's `CMP-04` lead) are not implemented.
+- The [picker](../../services/layout-service/core/component_picker.py) filters on category, approval label and section, then uses first or random selection. Dhiren leads region labeling in CMP-04. Dhiren and Sarvesh share deduplication and pattern creation in CMP-05.
 - First-approved selection observed: food `food-nav-center/food-hero-httpbin/food-grid-cards/food-contact-card`; apparel `apparel-nav-elegant/apparel-hero-hm/apparel-grid-minimal/apparel-contact-hm`; electronics `electronics-nav-flipkart/electronics-hero-amazon/electronics-grid-compact/electronics-contact-flipkart`; pharmacy `pharmacy-nav-clean/pharmacy-hero-1mg/pharmacy-grid-badges/pharmacy-contact-apollo247`; services `services-nav-housing/services-hero-housing/services-grid-rates/services-contact-booking`.
 
 ### Reviewer provenance
@@ -40,7 +40,7 @@ Read-only scan of `data/component-library` (84 JSON files, 5 categories, 4 secti
 
 - Raw library anchors (before render-time adaptation): `id` targets - contact 17, products 18, services 1; nav `href="#..."` links - products 21, contact 22, hours 22, services 1. Contact components do not carry `id="hours"`; the renderer injects it when hours exist (`renderer.py:_component_fields`, lines 489-500).
 - The renderer adapts anchors at render time (`_component_fields`, lines 480-503): rewrites nav `href="#products"` and grid `id="products"` to the catalog anchor (`products` or `services`), and strips nav links to absent `products`/`hours`/`contact`.
-- Because of that adaptation, raw `nav` x `product_grid` catalog-anchor incompatibility is: food 0/9, apparel 0/8, electronics 0/16, pharmacy 0/20, **services 10/35** (e.g. `services-nav-housing` links `#products` while `services-grid-rates` provides `#services`). There is no anchor contract validated at selection time; the picker can pair incompatible raw anchors and relies on the renderer rewrite to mask it.
+- Before adaptation, the reported numbers of incompatible raw nav and grid pairs were food 0/9, apparel 0/8, electronics 0/16, pharmacy 0/20 and services 10/35. For example, `services-nav-housing` refers to `#products` while `services-grid-rates` supplies `#services`. Check rendered anchors separately.
 
 ### Optional-data contract
 
@@ -66,6 +66,6 @@ Read-only scan of `data/component-library` (84 JSON files, 5 categories, 4 secti
 - No distinct-pattern authoring or deduplication (28 distinct HTML bodies from 84 records); no human reviewer provenance; 59 schema-invalid provenance records; no locale/anchor/optional-data contracts enforced at selection time.
 - No batching, per-site limits, conditional cache refresh or browser pool for `INT-02`.
 
-## Next Eligible Task
+## Handoff
 
-Phase 10 (Comparative study): `CMP-07` requires `CMP-06` and `STAB-21`; `INT-08` requires `INT-06`, `INT-07` and `STAB-21`. `STAB-21` was measured in Phase 5; `CMP-06`, `INT-06` and `INT-07` evidence is absent. Record blocked status and any independent comparison evidence.
+The [Phase 10 sample](PHASE_10_SARVESH_STABILIZATION_EVIDENCE.md) compares two existing render modes. CMP-07 still needs CMP-06, STAB-21 and a completed INT-08 comparison. INT-08 needs INT-06, INT-07 and STAB-21. Phase 5 observations alone leave STAB-21 open.
