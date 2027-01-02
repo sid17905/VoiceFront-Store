@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -23,8 +25,10 @@ EXPECTED_DOCKERFILES = {
 
 
 def _compose_config() -> dict:
+    standalone = shutil.which("docker-compose")
+    command = [standalone] if standalone else ["docker", "compose"]
     result = subprocess.run(
-        ["docker-compose", "-f", str(COMPOSE), "config"],
+        [*command, "-f", str(COMPOSE), "config"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -42,6 +46,26 @@ def _service(config: dict, name: str) -> dict:
 
 def _volume_targets(service: dict) -> dict[str, dict]:
     return {item["target"]: item for item in service.get("volumes", [])}
+
+
+@pytest.mark.parametrize(
+    ("standalone", "prefix"),
+    [("docker-compose", ["docker-compose"]), (None, ["docker", "compose"])],
+)
+def test_compose_config_selects_available_cli(standalone, prefix):
+    with patch("shutil.which", return_value=standalone), patch("subprocess.run") as run:
+        run.return_value = subprocess.CompletedProcess([], 0, "services: {}", "")
+        assert _compose_config() == {"services": {}}
+    run.assert_called_once()
+    assert run.call_args.args[0] == [*prefix, "-f", str(COMPOSE), "config"]
+
+
+def test_compose_config_does_not_retry_invalid_configuration():
+    with patch("shutil.which", return_value="docker-compose"), patch("subprocess.run") as run:
+        run.return_value = subprocess.CompletedProcess([], 1, "", "invalid configuration")
+        with pytest.raises(AssertionError, match="invalid configuration"):
+            _compose_config()
+    run.assert_called_once()
 
 
 def test_compose_has_all_five_services_on_fixed_ports():
