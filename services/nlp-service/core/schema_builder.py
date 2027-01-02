@@ -338,7 +338,17 @@ async def extract_storefront_spec(
         logger.info("NLP mode=fallback reason=not_configured")
         return _fallback()
 
-    from groq import APIConnectionError, APITimeoutError, RateLimitError
+    try:
+        from groq import APIConnectionError, APITimeoutError, RateLimitError
+    except ImportError:
+        class APIConnectionError(Exception):
+            pass
+
+        class APITimeoutError(Exception):
+            pass
+
+        class RateLimitError(Exception):
+            pass
 
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
