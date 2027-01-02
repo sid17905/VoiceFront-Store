@@ -110,6 +110,64 @@ async def test_model_correction_may_reorder_but_must_preserve_pairs(monkeypatch)
     ]
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("locale,brief,shop,expected", [
+    ("en", "Sun Cafe sells Tea ₹20 and Ginger Tea ₹50.", "Sun Cafe",
+     [("Tea", 20), ("Ginger Tea", 50)]),
+    ("hi", "सूरज कैफे। चाय ₹२० और कॉफी ₹५०।", "सूरज कैफे",
+     [("चाय", 20), ("कॉफी", 50)]),
+    ("mr", "सूर्य कॅफे। चहा ₹२० आणि कॉफी ₹५०।", "सूर्य कॅफे",
+     [("चहा", 20), ("कॉफी", 50)]),
+])
+async def test_model_corrects_swapped_prices_across_locales(monkeypatch, locale, brief, shop, expected):
+    (first, a), (second, b) = expected
+    fake = _FakeClient([
+        _catalog([(first, b), (second, a)], shop),
+        _catalog(expected, shop),
+    ])
+    monkeypatch.setattr(schema_builder, "groq_client", lambda: fake)
+
+    spec, valid, issues = await schema_builder.extract_storefront_spec(brief, language=locale)
+
+    assert fake.calls == 2
+    assert valid and not issues
+    assert [(p.name, p.price, p.currency) for p in spec.products] == [
+        (first, a, "INR"), (second, b, "INR"),
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("extra", [("Cake", 20), ("Tea", 20)])
+async def test_model_cannot_add_or_repeat_products(monkeypatch, extra):
+    fake = _FakeClient([_catalog([extra, ("Tea", 20), ("Coffee", 50)])])
+    monkeypatch.setattr(schema_builder, "groq_client", lambda: fake)
+
+    spec, valid, issues = await schema_builder.extract_storefront_spec(CAFE_BRIEF)
+
+    assert fake.calls == 2
+    assert not valid
+    assert [issue["field"] for issue in issues] == ["products"]
+    assert [(p.name, p.price) for p in spec.products] == [("Tea", 20), ("Coffee", 50)]
+
+
+@pytest.mark.asyncio
+async def test_model_cannot_change_currency_or_leave_a_partial_correction(monkeypatch):
+    fake = _FakeClient([
+        _catalog([("Tea", 20), ("Coffee", 50)], currency="USD"),
+        _catalog([("Tea", 20), ("Coffee", 20)]),
+    ])
+    monkeypatch.setattr(schema_builder, "groq_client", lambda: fake)
+
+    spec, valid, issues = await schema_builder.extract_storefront_spec(CAFE_BRIEF)
+
+    assert fake.calls == 2
+    assert not valid
+    assert [issue["field"] for issue in issues] == ["products.1.price"]
+    assert [(p.name, p.price, p.currency) for p in spec.products] == [
+        ("Tea", 20, "INR"), ("Coffee", None, "INR"),
+    ]
+
+
 def test_prompt_boundaries_return_documented_errors():
     client = _load_app()
     assert client.post("/v1/nlp/extract", json={"prompt": ""}).status_code == 400
