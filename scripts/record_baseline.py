@@ -14,6 +14,8 @@ import json
 import platform
 import subprocess
 import sys
+import tempfile
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,26 +43,46 @@ def probe(module: str) -> bool:
     ).returncode == 0
 
 
+def run_pytest(cmd: list[str], cwd: Path, timeout: int) -> tuple[subprocess.CompletedProcess, str]:
+    """Keep the child exit and require at least one passing case in a fresh report."""
+    with tempfile.TemporaryDirectory(prefix="voicefront-pytest-") as directory:
+        report = Path(directory) / "results.xml"
+        proc = subprocess.run(
+            [*cmd, "-rs", f"--junitxml={report}"],
+            cwd=cwd, capture_output=True, text=True, timeout=timeout, check=False,
+        )
+        if proc.returncode != 0:
+            if "no module named" in (proc.stdout + proc.stderr).lower():
+                return proc, "unavailable"
+            return proc, "empty" if proc.returncode == 5 else "fail"
+
+        # Pytest returns zero even when every collected test skipped. Printed
+        # summaries can also contain text emitted by tests running with -s.
+        try:
+            cases = ET.parse(report).findall(".//testcase")
+        except (OSError, ET.ParseError):
+            return proc, "unavailable"
+        if not cases:
+            return proc, "empty"
+        if any(case.find("failure") is not None or case.find("error") is not None for case in cases):
+            return proc, "fail"
+        if all(case.find("skipped") is not None for case in cases):
+            return proc, "skipped"
+        return proc, "pass"
+
+
 def run_suite(name: str, cwd: Path, target: str) -> dict:
     if not cwd.exists():
         return {"status": "absent", "detail": f"{cwd} does not exist"}
     path = cwd / target
     if not path.exists():
         return {"status": "absent", "detail": f"{path} does not exist"}
-    proc = subprocess.run(
+    proc, status = run_pytest(
         [sys.executable, "-m", "pytest", str(path), "-q", "--no-header", "-p", "no:cacheprovider"],
-        cwd=str(cwd), capture_output=True, text=True, timeout=900, check=False,
+        cwd, timeout=900,
     )
     out = (proc.stdout + proc.stderr).strip().splitlines()
     tail = out[-1] if out else ""
-    if proc.returncode == 0:
-        status = "pass"
-    elif "no module named" in (proc.stdout + proc.stderr).lower():
-        status = "unavailable"
-    elif "no tests ran" in (proc.stdout + proc.stderr).lower():
-        status = "empty"
-    else:
-        status = "fail"
     return {"status": status, "exit_code": proc.returncode, "summary": tail,
             "tail": out[-12:]}
 

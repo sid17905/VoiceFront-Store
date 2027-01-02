@@ -19,6 +19,11 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+if __package__:
+    from .record_baseline import run_pytest
+else:
+    from record_baseline import run_pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 PROOFS = ROOT / "docs" / "proofs.json"
 STATE = ROOT / "docs" / "state.json"
@@ -79,14 +84,20 @@ def verify_status(step: str, spec: dict) -> str:
 
     cmd = proof_command(spec["cmd"])
     print(f"  $ {shlex.join(cmd)}")
-    proc = run(cmd)
+    if cmd[:3] == [sys.executable, "-m", "pytest"]:
+        proc, outcome = run_pytest(cmd, ROOT, timeout=1800)
+    else:
+        proc = run(cmd)
+        outcome = "pass" if proc.returncode == 0 else "fail"
     tail = (proc.stdout or "") + (proc.stderr or "")
+    if proc.returncode == 0 and outcome != "pass":
+        tail += f"\nRequired pytest evidence missing or invalid ({outcome})"
     print("\n".join("  " + line for line in tail.strip().splitlines()[-15:]))
-    if proc.returncode == 0:
+    if outcome == "pass":
         print(f"  {GREEN}")
         save_state(step, "green", tail)
         return "green"
-    print(f"  {RED} (exit {proc.returncode})")
+    print(f"  {RED} ({outcome}, child exit {proc.returncode})")
     save_state(step, "red", tail)
     return "red"
 
@@ -96,9 +107,11 @@ def verify(step: str, spec: dict) -> int:
 
 
 def git_clean() -> int:
-    out = subprocess.run(
-        ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=False
-    ).stdout
+    proc = run(["git", "status", "--porcelain", "--untracked-files=normal"])
+    if proc.returncode != 0:
+        print(f"  git status failed (exit {proc.returncode})")
+        return 1
+    out = proc.stdout
     if out.strip():
         print("  working tree is not clean:")
         print("\n".join("  " + l for l in out.strip().splitlines()[:40]))

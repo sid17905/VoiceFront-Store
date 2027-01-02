@@ -90,9 +90,8 @@ def schema_drift():
     try:
         sys.path.insert(0, str(ROOT / "packages"))
         from schemas.entity_types import StorefrontSpec  # type: ignore
-    except Exception as exc:  # pydantic missing etc.
-        print(f"SKIP schema-drift (cannot import: {type(exc).__name__})")
-        return 0
+    except Exception as exc:
+        return report("schema drift", [f"cannot import StorefrontSpec ({type(exc).__name__})"])
     import json
     committed = ROOT / "packages/schemas/storefront_spec.schema.json"
     if not committed.exists():

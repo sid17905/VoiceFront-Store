@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
-from scripts import record_baseline, verify_step
+from scripts import check_invariants, record_baseline, verify_step
 
 
 @pytest.mark.parametrize("analyzer_exit, expected", [(0, "green"), (1, "red")])
@@ -42,6 +42,75 @@ def test_other_commands_keep_their_original_executable(platform, command):
 
 
 class TestProofIntegrity:
+    def test_schema_drift_fails_when_the_model_cannot_load(self, monkeypatch, capsys):
+        monkeypatch.setattr(sys, "path", sys.path.copy())
+        monkeypatch.setitem(sys.modules, "schemas.entity_types", None)
+        assert check_invariants.schema_drift() != 0
+        assert "FAIL schema drift" in capsys.readouterr().out
+
+    @pytest.mark.parametrize(
+        "exit_code, output, expected",
+        [(0, "", 0), (0, "?? untracked.py\n", 1), (128, "", 1)],
+    )
+    def test_git_clean_requires_a_successful_status(self, exit_code, output, expected, capsys):
+        result = subprocess.CompletedProcess([], exit_code, output, "fatal: not a repository" if exit_code else "")
+        with patch("subprocess.run", return_value=result):
+            assert verify_step.git_clean() == expected
+        assert ("working tree clean" in capsys.readouterr().out) == (expected == 0)
+
+    @pytest.mark.parametrize(
+        "extra_test, status, child_exit, expected",
+        [
+            ("", "skipped", 0, 1),
+            ("def test_price(): assert int('3,499'.replace(',', '')) == 3499", "pass", 0, 0),
+            ("def test_price(): assert 3 == 3499", "fail", 1, 1),
+        ],
+        ids=["all-skipped", "mixed", "incorrect-price"],
+    )
+    def test_baseline_requires_an_executed_test(
+        self, tmp_path, monkeypatch, extra_test, status, child_exit, expected
+    ):
+        suite = tmp_path / "test_offline.py"
+        suite.write_text(
+            "import pytest\n"
+            "@pytest.mark.skip(reason='no test device')\n"
+            "def test_device(): pass\n" + extra_test + "\n",
+            encoding="utf-8",
+        )
+        output = tmp_path / "baseline.json"
+        monkeypatch.setattr(record_baseline, "ROOT", tmp_path)
+        monkeypatch.setattr(record_baseline, "OUT", output)
+        monkeypatch.setattr(record_baseline, "SUITES", [("sample", tmp_path, suite.name)])
+        assert record_baseline.main() == expected
+        result = json.loads(output.read_text(encoding="utf-8"))["suites"]["sample"]
+        assert result["exit_code"] == child_exit
+        assert result["status"] == status
+        assert "no test device" in "\n".join(result["tail"])
+
+    def test_required_pytest_proof_rejects_all_skipped(self, tmp_path, monkeypatch):
+        suite = tmp_path / "test_skipped.py"
+        suite.write_text(
+            "import pytest\n"
+            "def test_device():\n"
+            "    print('1 passed')\n"
+            "    pytest.skip('no test device')\n",
+            encoding="utf-8",
+        )
+        state = tmp_path / "state.json"
+        monkeypatch.setattr(verify_step, "ROOT", tmp_path)
+        monkeypatch.setattr(verify_step, "STATE", state)
+        spec = {"cmd": ["python", "-m", "pytest", suite.name, "-q", "-s"]}
+        assert verify_step.verify("REQUIRED", spec) == 1
+        saved = json.loads(state.read_text(encoding="utf-8"))["REQUIRED"]
+        assert saved["status"] == "red"
+        assert "no test device" in saved["proof"]
+
+    def test_no_pytest_report_cannot_pass(self, tmp_path):
+        with patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, "1 passed", "")):
+            result = record_baseline.run_suite("missing-report", tmp_path, ".")
+        assert result["exit_code"] == 0
+        assert result["status"] == "unavailable"
+
     @pytest.mark.parametrize(
         "status, child_exit, missing, expected",
         [

@@ -121,9 +121,9 @@
       "skip_if": null
     },
     "SID-10-PROOFS": {
-      "title": "Verify baseline failures, prerequisite skips and the active Python interpreter",
+      "title": "Verify child exits, pytest execution, schema imports, prerequisite skips and the active interpreter",
       "owner": "Siddhesh",
-      "allowed_files": ["docs/proofs.json", "scripts/record_baseline.py", "scripts/verify_step.py", "tests/contract/test_verify_step.py"],
+      "allowed_files": ["docs/proofs.json", "scripts/check_invariants.py", "scripts/record_baseline.py", "scripts/verify_step.py", "tests/contract/test_verify_step.py"],
       "cmd": ["python", "-m", "pytest", "tests/contract/test_verify_step.py::TestProofIntegrity", "-q"],
       "skip_if": null
     },
