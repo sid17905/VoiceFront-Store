@@ -6,6 +6,7 @@ without calling the network.
 """
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -183,3 +184,108 @@ async def test_explicit_timeout_falls_back_with_labelled_reason(monkeypatch):
     assert valid is False
     assert {"field": "llm", "reason": "live extraction timed out"} in invalid
     assert all(set(item) == {"field", "reason"} for item in invalid)
+
+
+CAFE = "Sun Cafe sells Tea for Rs 20 and Coffee for Rs 50."
+ELECTRONICS = "Rahul Electronics in Pune sells Headphones Rs 3,499 and Laptop Rs 54,990."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "brief, expected",
+    [
+        (ELECTRONICS, [("Headphones", 3499, "INR"), ("Laptop", 54990, "INR")]),
+        (CAFE, [("Tea", 20, "INR"), ("Coffee", 50, "INR")]),
+        ("Sun Cafe sells Tea 20, Green Tea at Rs. 99.50 and Coffee ₹0.",
+         [("Tea", 20, "INR"), ("Green Tea", 99.50, "INR"), ("Coffee", 0, "INR")]),
+        ("Shop name: Lotus Electronics. Tablet ₹१,२५०, Laptop Rs. 1,25,000.",
+         [("Tablet", 1250, "INR"), ("Laptop", 125000, "INR")]),
+        ("City Electronics sells Charger 1,299 and Adapter for USD 1,249.50.",
+         [("Charger", 1299, "INR"), ("Adapter", 1249.50, "USD")]),
+        ("Sun Cafe sells Tea for Rs 20 and Tea for Rs 20.", [("Tea", 20, "INR")]),
+        ("Sun Cafe. Tea 20\nCoffee 50\nOpen 10 AM to 6 PM. Phone 9123456789.",
+         [("Tea", 20, "INR"), ("Coffee", 50, "INR")]),
+        ("City Electronics sells Model 15 for ₹1,250.", [("Model 15", 1250, "INR")]),
+    ],
+)
+async def test_exact_fallback_catalog(monkeypatch, brief, expected):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    spec, valid, issues = await schema_builder.extract_storefront_spec(brief)
+    assert spec.source == "fallback"
+    assert valid and not issues
+    assert [(p.name, p.price, p.currency) for p in spec.products] == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("amount", ["Rs 3,49", "₹54,99,0", "1,2,345", "Rs. 3,499.50.50"])
+async def test_partial_price_is_never_taken_from_a_malformed_amount(monkeypatch, amount):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    spec, valid, issues = await schema_builder.extract_storefront_spec(f"Sun Cafe sells Coffee {amount}.")
+    assert spec.products == []
+    assert not valid
+    assert any(issue["field"] == "products" for issue in issues)
+
+
+def _menu_response(pairs):
+    return json.dumps({
+        "shop_name": "Sun Cafe",
+        "category": "food",
+        "products": [{"name": name, "price": price} for name, price in pairs],
+    })
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "pairs, retained",
+    [
+        ([("Tea", 50), ("Coffee", 20)], [("Tea", None), ("Coffee", None)]),
+        ([("Tea", 20)], [("Tea", 20)]),
+        ([], []),
+        ([("Tea", 20), ("Coffee", None)], [("Tea", 20), ("Coffee", None)]),
+        ([("Tea", 20), ("Tea", 20), ("Coffee", 50)], [("Tea", 20), ("Coffee", 50)]),
+        ([("Cake", 20), ("Tea", 50), ("Coffee", 50)], [("Tea", None), ("Coffee", 50)]),
+    ],
+)
+async def test_model_must_ground_each_price_and_include_each_named_item(monkeypatch, pairs, retained):
+    fake = _FakeClient([_menu_response(pairs)])
+    monkeypatch.setattr(schema_builder, "groq_client", lambda: fake)
+    spec, valid, issues = await schema_builder.extract_storefront_spec(CAFE)
+    assert fake.calls == 2
+    assert spec.source == "groq" and not valid
+    assert [(p.name, p.price) for p in spec.products] == retained
+    assert issues and all(set(issue) == {"field", "reason"} and issue["reason"] for issue in issues)
+    assert all(issue["field"].startswith("products") for issue in issues)
+    for index, (_, price) in enumerate(retained):
+        if price is None:
+            assert any(issue["field"] == f"products.{index}.price" for issue in issues)
+
+
+@pytest.mark.asyncio
+async def test_model_can_correct_swapped_prices_in_a_different_order(monkeypatch):
+    fake = _FakeClient([
+        _menu_response([("Tea", 50), ("Coffee", 20)]),
+        _menu_response([("Coffee", 50), ("Tea", 20)]),
+    ])
+    monkeypatch.setattr(schema_builder, "groq_client", lambda: fake)
+    spec, valid, issues = await schema_builder.extract_storefront_spec(CAFE)
+    assert fake.calls == 2
+    assert spec.source == "groq" and valid and not issues
+    assert [(p.name, p.price) for p in spec.products] == [("Coffee", 50), ("Tea", 20)]
+
+
+@pytest.mark.asyncio
+async def test_price_currency_mismatch_is_retried_and_zero_is_preserved(monkeypatch):
+    response = json.loads(_menu_response([("Tea", "१,२५०"), ("Coffee", 0)]))
+    response["products"][0]["currency"] = "USD"
+    bad = json.dumps(response)
+    response["products"][0]["currency"] = "₹"
+    fake = _FakeClient([bad, json.dumps(response)])
+    monkeypatch.setattr(schema_builder, "groq_client", lambda: fake)
+    spec, valid, issues = await schema_builder.extract_storefront_spec(
+        "Sun Cafe sells Tea ₹1,250 and Coffee for Rs 0."
+    )
+    assert fake.calls == 2
+    assert valid and not issues
+    assert [(p.name, p.price, p.currency) for p in spec.products] == [
+        ("Tea", 1250, "INR"), ("Coffee", 0, "INR"),
+    ]
