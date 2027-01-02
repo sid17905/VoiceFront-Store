@@ -1,0 +1,247 @@
+{
+  "phase": "4",
+  "owner": "Aayush",
+  "date": "2027-01-02",
+  "purpose": "One valid and one incomplete brief per locale for Flutter draft/edit testing (Dhiren STAB-12 to STAB-16)",
+  "mode": "offline deterministic fallback; no live Groq key",
+  "expected_recorded_before_measurement": true,
+  "briefs": [
+    {
+      "id": "en-valid",
+      "locale": "en",
+      "kind": "valid",
+      "brief": "Shop name: Sunrise Bakery. Ragi bread ₹125. City: Pune. Open: 9 AM to 6 PM.",
+      "expected": {
+        "is_valid": true,
+        "shop_name": "Sunrise Bakery",
+        "category": "food",
+        "products": [
+          {
+            "name": "Ragi bread",
+            "price": 125.0,
+            "currency": "INR"
+          }
+        ],
+        "city": "Pune",
+        "hours": [
+          "9 AM to 6 PM"
+        ],
+        "issue_fields": []
+      },
+      "measured": {
+        "is_valid": true,
+        "source": "fallback",
+        "shop_name": "Sunrise Bakery",
+        "category": "food",
+        "products": [
+          {
+            "name": "Ragi bread",
+            "price": 125.0,
+            "currency": "INR"
+          }
+        ],
+        "city": "Pune",
+        "hours": [
+          "9 AM to 6 PM"
+        ],
+        "issue_fields": [],
+        "issues": []
+      },
+      "matches_expected": true
+    },
+    {
+      "id": "en-incomplete",
+      "locale": "en",
+      "kind": "incomplete",
+      "brief": "Shop name: Sunrise Bakery. We sell fresh bread and cakes.",
+      "expected": {
+        "is_valid": false,
+        "shop_name": "Sunrise Bakery",
+        "category": "food",
+        "products": [],
+        "city": null,
+        "hours": [],
+        "issue_fields": [
+          "products"
+        ]
+      },
+      "measured": {
+        "is_valid": false,
+        "source": "fallback",
+        "shop_name": "Sunrise Bakery",
+        "category": "food",
+        "products": [],
+        "city": null,
+        "hours": [],
+        "issue_fields": [
+          "products"
+        ],
+        "issues": [
+          {
+            "field": "products",
+            "reason": "no priced product found"
+          }
+        ]
+      },
+      "matches_expected": true
+    },
+    {
+      "id": "hi-valid",
+      "locale": "hi",
+      "kind": "valid",
+      "brief": "दुकान का नाम: सूर्य बेकरी। बाजरे की रोटी ₹१२५। शहर: पुणे। खुलने का समय: सुबह ९ से शाम ६ बजे।",
+      "expected": {
+        "is_valid": true,
+        "shop_name": "सूर्य बेकरी",
+        "category": "food",
+        "products": [
+          {
+            "name": "बाजरे की रोटी",
+            "price": 125.0,
+            "currency": "INR"
+          }
+        ],
+        "city": "पुणे",
+        "hours": [
+          "सुबह ९ से शाम ६ बजे"
+        ],
+        "issue_fields": []
+      },
+      "measured": {
+        "is_valid": true,
+        "source": "fallback",
+        "shop_name": "सूर्य बेकरी",
+        "category": "food",
+        "products": [
+          {
+            "name": "बाजरे की रोटी",
+            "price": 125.0,
+            "currency": "INR"
+          }
+        ],
+        "city": "पुणे",
+        "hours": [
+          "सुबह ९ से शाम ६ बजे"
+        ],
+        "issue_fields": [],
+        "issues": []
+      },
+      "matches_expected": true
+    },
+    {
+      "id": "hi-incomplete",
+      "locale": "hi",
+      "kind": "incomplete",
+      "brief": "दुकान का नाम: सूर्य बेकरी। हम ताज़ी ब्रेड और केक बेचते हैं।",
+      "expected": {
+        "is_valid": false,
+        "shop_name": "सूर्य बेकरी",
+        "category": "food",
+        "products": [],
+        "city": null,
+        "hours": [],
+        "issue_fields": [
+          "products"
+        ]
+      },
+      "measured": {
+        "is_valid": false,
+        "source": "fallback",
+        "shop_name": "सूर्य बेकरी",
+        "category": "food",
+        "products": [],
+        "city": null,
+        "hours": [],
+        "issue_fields": [
+          "products"
+        ],
+        "issues": [
+          {
+            "field": "products",
+            "reason": "no priced product found"
+          }
+        ]
+      },
+      "matches_expected": true
+    },
+    {
+      "id": "mr-valid",
+      "locale": "mr",
+      "kind": "valid",
+      "brief": "दुकानचे नाव: सूर्य बेकरी। नाचणीची भाकरी ₹१२५। शहर: पुणे। उघडण्याची वेळ: सकाळी ९ ते संध्याकाळी ६।",
+      "expected": {
+        "is_valid": true,
+        "shop_name": "सूर्य बेकरी",
+        "category": "food",
+        "products": [
+          {
+            "name": "नाचणीची भाकरी",
+            "price": 125.0,
+            "currency": "INR"
+          }
+        ],
+        "city": "पुणे",
+        "hours": [
+          "सकाळी ९ ते संध्याकाळी ६"
+        ],
+        "issue_fields": []
+      },
+      "measured": {
+        "is_valid": true,
+        "source": "fallback",
+        "shop_name": "सूर्य बेकरी",
+        "category": "food",
+        "products": [
+          {
+            "name": "नाचणीची भाकरी",
+            "price": 125.0,
+            "currency": "INR"
+          }
+        ],
+        "city": "पुणे",
+        "hours": [
+          "सकाळी ९ ते संध्याकाळी ६"
+        ],
+        "issue_fields": [],
+        "issues": []
+      },
+      "matches_expected": true
+    },
+    {
+      "id": "mr-incomplete",
+      "locale": "mr",
+      "kind": "incomplete",
+      "brief": "दुकानचे नाव: सूर्य बेकरी। आम्ही ताजी ब्रेड आणि केक विकतो.",
+      "expected": {
+        "is_valid": false,
+        "shop_name": "सूर्य बेकरी",
+        "category": "food",
+        "products": [],
+        "city": null,
+        "hours": [],
+        "issue_fields": [
+          "products"
+        ]
+      },
+      "measured": {
+        "is_valid": false,
+        "source": "fallback",
+        "shop_name": "सूर्य बेकरी",
+        "category": "food",
+        "products": [],
+        "city": null,
+        "hours": [],
+        "issue_fields": [
+          "products"
+        ],
+        "issues": [
+          {
+            "field": "products",
+            "reason": "no priced product found"
+          }
+        ]
+      },
+      "matches_expected": true
+    }
+  ]
+}
