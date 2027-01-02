@@ -26,6 +26,13 @@
       "cmd": ["python", "-m", "pytest", "tests/security/test_validators.py", "-q"],
       "skip_if": null
     },
+    "SID-10-COMPOSE": {
+      "title": "Verify Compose configuration with the standalone CLI or Docker plugin",
+      "owner": "Siddhesh",
+      "allowed_files": ["docs/proofs.json", "tests/security/test_container_hardening.py"],
+      "cmd": ["python", "-m", "pytest", "tests/security/test_container_hardening.py", "-q", "-k", "compose"],
+      "skip_if": null
+    },
     "S4": {
       "title": "SSRF guard rejects private/loopback/file URLs",
       "cmd": ["python", "-m", "pytest", "tests/security/test_scrape_guard.py", "-q"],
