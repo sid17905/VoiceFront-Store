@@ -152,6 +152,15 @@
       ],
       "cmd": ["python", "-m", "pytest", "services/nlp-service/tests", "-q"],
       "skip_if": null
+    },
+    "AAY-10": {
+      "title": "Phase 0 verify offline voice latency measurement and Flutter timeout bounds",
+      "allowed_files": [
+        "scripts/measure_voice_latency.py",
+        "tests/contract/test_voice_latency.py"
+      ],
+      "cmd": ["python", "-m", "pytest", "tests/contract/test_voice_latency.py", "-q"],
+      "skip_if": null
     }
   }
 }

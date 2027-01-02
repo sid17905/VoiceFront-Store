@@ -54,8 +54,29 @@ def stats_ms(values: list[float]) -> dict:
 
 def parse_client_timeouts() -> dict:
     text = BACKEND.read_text(encoding="utf-8")
-    nlp_match = re.search(r"Duration timeout = const Duration\(seconds: (\d+)\)", text)
-    asr_match = re.search(r"\}\)\(\)\.timeout\(const Duration\(seconds: (\d+)\)\)", text)
+
+    def method(name: str) -> str:
+        # Bound the search to one method so QA and publish timeouts cannot
+        # accidentally stand in for the speech or extraction timeout.
+        match = re.search(
+            rf"^[ \t]*static\s+Future<[^\n]+>\s+{name}\s*\(.*?(?=^[ \t]*static\b|\Z)",
+            text, re.MULTILINE | re.DOTALL,
+        )
+        if not match:
+            raise RuntimeError(f"could not find {name} for the Flutter timeout audit")
+        return match.group()
+
+    duration = r"const\s+Duration\s*\(\s*seconds\s*:\s*(\d+)\s*,?\s*\)"
+    asr_match = re.search(
+        rf"_send\s*\(\s*request\s*,\s*{duration}\s*,?\s*\)", method("transcribe"),
+    )
+    extraction = method("extractStorefront")
+    if not re.search(r"_post\s*\(\s*8002\s*,\s*['\"]/v1/nlp/extract['\"]", extraction):
+        raise RuntimeError("could not identify the Flutter NLP request for the timeout audit")
+    if re.search(r"\btimeout\s*:", extraction):
+        nlp_match = re.search(rf"\btimeout\s*:\s*{duration}", extraction)
+    else:
+        nlp_match = re.search(rf"\bDuration\s+timeout\s*=\s*{duration}", method("_post"))
     if not nlp_match or not asr_match:
         raise RuntimeError("could not parse Flutter client timeouts from backend service")
     return {
@@ -72,8 +93,10 @@ async def measure_direct(cases: list[dict], repetitions: int) -> dict:
     for _ in range(repetitions):
         for case in cases:
             start = time.perf_counter_ns()
-            await extract_storefront_spec(case["brief"], language=case["locale"])
+            spec, _, _ = await extract_storefront_spec(case["brief"], language=case["locale"])
             timings[case["locale"]].append((time.perf_counter_ns() - start) / 1_000_000)
+            if spec.source != "fallback":
+                raise RuntimeError("offline extraction returned an unexpected mode")
     return {locale: stats_ms(timings[locale]) for locale in LOCALES}
 
 
@@ -113,6 +136,8 @@ def measure_endpoint(cases: list[dict], repetitions: int) -> dict:
             )
             response.raise_for_status()
             timings[locale].append((time.perf_counter_ns() - start) / 1_000_000)
+            if response.json()["storefront_spec"]["source"] != "fallback":
+                raise RuntimeError("offline endpoint returned an unexpected mode")
     return {locale: stats_ms(timings[locale]) for locale in LOCALES}
 
 
@@ -126,12 +151,12 @@ async def run(args: argparse.Namespace) -> dict:
         TRANSCRIPTION_TIMEOUT_SECONDS,
     )
 
+    client_timeouts = parse_client_timeouts()
     cases = json.loads(MULTILINGUAL.read_text(encoding="utf-8"))
     direct = await measure_direct(cases, args.repetitions)
     normalization = measure_normalization(args.repetitions)
     endpoint = measure_endpoint(cases, args.repetitions)
 
-    client_timeouts = parse_client_timeouts()
     audit = {
         "nlp": {
             "server_seconds": EXTRACTION_TIMEOUT_SECONDS,
