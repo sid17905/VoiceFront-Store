@@ -53,15 +53,42 @@ def stats_ms(values: list[float]) -> dict:
 
 
 def parse_client_timeouts() -> dict:
+    """Follow the Flutter calls and reject unknown timeout expressions."""
     text = BACKEND.read_text(encoding="utf-8")
-    nlp_match = re.search(r"Duration timeout = const Duration\(seconds: (\d+)\)", text)
-    asr_match = re.search(r"\}\)\(\)\.timeout\(const Duration\(seconds: (\d+)\)\)", text)
-    if not nlp_match or not asr_match:
-        raise RuntimeError("could not parse Flutter client timeouts from backend service")
+    source = re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.DOTALL)
+    members = re.split(r"^[ \t]*static\s+", source, flags=re.MULTILINE)
+
+    def method(name: str) -> str:
+        matches = [m for m in members if re.match(rf"Future<[^()\n]+>\s+{name}\s*\(", m)]
+        if len(matches) != 1:
+            raise RuntimeError(f"could not identify Flutter method {name}")
+        return matches[0]
+
+    def seconds(body: str, prefix: str, suffix: str) -> int:
+        duration = r"(?:const\s+)?Duration\s*\(\s*seconds\s*:\s*(\d+)\s*,?\s*\)"
+        values = re.findall(prefix + duration + suffix, body)
+        if len(values) != 1:
+            raise RuntimeError("could not resolve a unique Flutter client timeout")
+        return int(values[0])
+
+    post = method("_post")
+    extract = method("extractStorefront")
+    if not (
+        re.search(r"\.timeout\s*\(\s*timeout\s*\)", method("_send"))
+        and re.search(r"\b_send\s*\(\s*request\s*,\s*timeout\s*,?\s*\)", post)
+        and re.search(r"\b_post\s*\(\s*8002\s*,\s*['\"]/v1/nlp/extract['\"]", extract)
+    ):
+        raise RuntimeError("could not trace Flutter client timeout forwarding")
+
+    asr_seconds = seconds(method("transcribe"), r"\b_send\s*\(\s*request\s*,\s*", r"\s*,?\s*\)")
+    if re.search(r"\btimeout\s*:", extract):
+        nlp_seconds = seconds(extract, r"\btimeout\s*:\s*", r"\s*[,)]")
+    else:
+        nlp_seconds = seconds(post, r"\bDuration\s+timeout\s*=\s*", r"\s*[,}]")
     return {
-        "source": str(BACKEND.relative_to(ROOT)).replace("\\", "/"),
-        "nlp_client_seconds": int(nlp_match.group(1)),
-        "asr_client_seconds": int(asr_match.group(1)),
+        "source": BACKEND.relative_to(ROOT).as_posix(),
+        "nlp_client_seconds": nlp_seconds,
+        "asr_client_seconds": asr_seconds,
     }
 
 
@@ -126,12 +153,12 @@ async def run(args: argparse.Namespace) -> dict:
         TRANSCRIPTION_TIMEOUT_SECONDS,
     )
 
+    client_timeouts = parse_client_timeouts()
     cases = json.loads(MULTILINGUAL.read_text(encoding="utf-8"))
     direct = await measure_direct(cases, args.repetitions)
     normalization = measure_normalization(args.repetitions)
     endpoint = measure_endpoint(cases, args.repetitions)
 
-    client_timeouts = parse_client_timeouts()
     audit = {
         "nlp": {
             "server_seconds": EXTRACTION_TIMEOUT_SECONDS,
@@ -192,6 +219,8 @@ def main() -> None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(rendered, encoding="utf-8")
     print(rendered)
+    if payload["timeout_audit"]["status"] != "PASS":
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
