@@ -161,6 +161,71 @@
       ],
       "cmd": ["python", "-m", "pytest", "tests/contract/test_voice_latency.py", "-q"],
       "skip_if": null
+    },
+    "AAY-05": {
+      "title": "Phase 0 verify language hints, detected language, digit normalization, simulator and unavailable upstream",
+      "allowed_files": [
+        "services/asr-service/core/normalize.py",
+        "services/asr-service/core/whisper_engine.py",
+        "services/asr-service/tests/test_asr_modes.py",
+        "tests/contract/test_asr_contract.py"
+      ],
+      "cmd": ["python", "-m", "pytest", "services/asr-service/tests/test_asr_modes.py", "-q"],
+      "skip_if": null
+    },
+    "AAY-07": {
+      "title": "Phase 0 record licensed audio availability, text evaluation and per-mode counts",
+      "allowed_files": [
+        "scripts/benchmark_voice_pipeline.py",
+        "scripts/evaluate_multilingual.py",
+        "tests/contract/test_voice_evaluation.py"
+      ],
+      "cmd": ["python", "-m", "pytest", "tests/contract/test_voice_evaluation.py", "-q"],
+      "skip_if": null
+    },
+    "AAY-08": {
+      "title": "Phase 0 verify unsupported, corrupt, empty, oversized and timed-out ASR/NLP requests",
+      "allowed_files": [
+        "services/asr-service/routers/transcribe.py",
+        "services/nlp-service/core/schema_builder.py",
+        "tests/contract/test_voice_errors.py"
+      ],
+      "cmd": ["python", "-m", "pytest", "tests/contract/test_voice_errors.py", "-q"],
+      "skip_if": null
+    },
+    "AAY-09": {
+      "title": "Phase 0 verify transcript to spec and editable draft contract",
+      "allowed_files": [
+        "tests/contract/test_voice_pipeline.py"
+      ],
+      "cmd": ["python", "-m", "pytest", "tests/contract/test_voice_pipeline.py", "-q"],
+      "skip_if": null
+    },
+    "AAY-11": {
+      "title": "Phase 0 resolve carried ASR/NLP defects and deliver offline measured evidence",
+      "allowed_files": [
+        "scripts/verify_voice_regression.py",
+        "services/asr-service/core/**",
+        "services/nlp-service/core/**",
+        "tests/contract/test_voice_errors.py",
+        "tests/contract/test_voice_pipeline.py"
+      ],
+      "cmd": ["python", "scripts/verify_voice_regression.py", "--core"],
+      "skip_if": null
+    },
+    "AAY-12": {
+      "title": "Phase 0 final voice and extraction regression with explicit live-rehearsal blocker",
+      "allowed_files": [
+        "scripts/verify_voice_regression.py",
+        "scripts/benchmark_voice_pipeline.py",
+        "scripts/evaluate_multilingual.py",
+        "tests/contract/test_voice_evaluation.py",
+        "tests/contract/test_voice_errors.py",
+        "tests/contract/test_voice_latency.py",
+        "tests/contract/test_voice_pipeline.py"
+      ],
+      "cmd": ["python", "scripts/verify_voice_regression.py"],
+      "skip_if": null
     }
   }
 }

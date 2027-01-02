@@ -165,6 +165,10 @@ async def run(args: argparse.Namespace) -> dict:
         entry.update(summarize_ms(timings))
         multi_summary[locale] = entry
 
+    partition_counts = {
+        partition: sum(1 for case in multi_cases if case.get("partition") == partition)
+        for partition in ("development", "holdout")
+    }
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "environment": {
@@ -172,10 +176,17 @@ async def run(args: argparse.Namespace) -> dict:
             "python": platform.python_version(),
         },
         "mode": "fallback",
+        "execution_counts": {
+            "text_fallback": len(gold_cases) + len(multi_cases),
+            "text_live": 0,
+            "audio_live": 0,
+            "audio_simulator": 0,
+        },
         "gold": gold_summary,
         "multilingual": {
             "sample_count": len(multi_cases),
             "usable": total_usable,
+            "by_partition": partition_counts,
             "by_locale": multi_summary,
         },
         "audio": {
