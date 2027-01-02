@@ -491,7 +491,11 @@ def _component_fields(section: str, source: str, ctx: dict[str, Any]) -> str:
         source = source.replace('{% if product.price %}', '{% if product.price_display %}')
         source = source.replace('₹{{ "%.0f" | format(product.price) }}', '{{ product.price_display }}')
         source = source.replace('₹{{ product.price }}', '{{ product.price_display }}')
+        # Only the primary color is adjusted for legibility on light cards.
+        source = source.replace("color:{{ colors.accent }};", "color:{{ colors.primary }};")
     elif section == "contact":
+        # Match the dark green behind white WhatsApp text in the templates.
+        source = source.replace("background:#25D366;", "background:#145637;")
         source = source.replace("{{ location.raw_text }}", "{{ location_display }}")
         # Some contact variants have a heading but no address slot. Bind the
         # same address as JSON-LD through Jinja so merchant text stays escaped.
@@ -560,7 +564,11 @@ def render_components(
     page = (
         f"<!DOCTYPE html><html lang=\"{ctx['locale']}\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-        f"{description_meta}<title>{escape(ctx['shop_name'])}</title>{ctx['json_ld']}</head><body><main>"
+        f"{description_meta}<title>{escape(ctx['shop_name'])}</title>{ctx['json_ld']}"
+        "<style>"
+        ".nav-links { display: flex; flex-wrap: wrap; gap: 4px 16px; }"
+        "a { display: inline-flex; align-items: center; min-width: 24px; min-height: 24px; }"
+        "</style></head><body><main>"
         + "".join(sections)
         + "</main></body></html>"
     )
