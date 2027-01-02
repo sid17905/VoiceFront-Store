@@ -20,7 +20,7 @@
 - `services/qa-service/routers/qa.py:121-122` stores the repaired candidate as a **new** version and returns it in the `X-Storefront-Version` response header (`VERSION_HEADER`); the original bundle is never overwritten (`tests/e2e/test_versioned_publish.py:137-148` asserts the original fixture bytes are unchanged and the repaired header differs).
 - `run_qa` re-audits the candidate and stores it only when the fresh audit confirms the repair; if the re-audit finds a new finding, `repaired_count == 0`, no version header is set, no bundle is stored and a manual note is recorded (`test_run_qa_rejects_repair_when_reaudit_finds_new_finding`).
 - The browser E2E confirms both the deterministic and the SQLite-reused repair paths produce a new version and preserve the original.
-- **Finding P4-1 (STAB-14, owner Dhiren)**: `QaReportOut` (`services/qa-service/routers/qa.py:30-55`) has no `version_id` field; the repaired version association is carried only by the `X-Storefront-Version` header. The Flutter client binds it (`voicefront/lib/services/voicefront_backend_service.dart:326-338`) and rejects mismatched IDs, but the report body alone cannot identify its version.
+- **P4-1** · For a stored input, the QA report body has no version ID. Flutter checks the repair header, returned HTML and status together and rejects a repair that reuses the original ID. A [new repair ID can still have a failing report](PHASE_8_SARVESH_STABILIZATION_EVIDENCE.md). Check the intended version and its passing report before publishing.
 - The Flutter client itself could not be executed here (Flutter SDK absent on this host); STAB-12..STAB-16 UI checks were not run.
 
 ## Review of STAB-12..STAB-16 (QA / repair / publishing perspective)
@@ -35,6 +35,6 @@
 
 - Flutter SDK and Android device/emulator absent on this host; `B-003`, `B-006`, `B-014`, `B-016` remain.
 
-## Next Eligible Task
+## Handoff
 
-Phase 5 (Rendering and verified repair): owned checks STAB-19 (audit the 19 active QA rules) and STAB-21 (SQLite patch reuse), which require STAB-18/STAB-20 evidence from Dhiren.
+Siddhesh reviewed the [Phase 5 dependencies](../../docs/v2/2027-01-01/INTEGRATION/DEPENDENCY_TRACKER.md#phase-5). Sarvesh needs Dhiren’s STAB-18 before STAB-19 and Aayush’s STAB-20 before STAB-21.
