@@ -29,12 +29,12 @@
 - **STAB-09** (WER measurement): not computed; requires STAB-08 clips and live provider.
 - **STAB-10** (Android device permission/denial/recovery): Flutter SDK and an Android device/emulator are absent on this host; not verified here.
 - **STAB-11** (timeouts, retry, duplicate submit): timeout/fallback behavior is covered by ASR/NLP tests; the documented 45-second ASR and 50-second client waits are not independently timed in this environment.
-- The Phase 2 finding (fallback extraction BUG-001/002/003) also affects the speech path, because spoken briefs reach the same fallback extractor.
+- Transcripts reach the same extraction pipeline. [BUG-001 and BUG-002](PHASE_2_SARVESH_STABILIZATION_EVIDENCE.md) reproduced with fallback text. BUG-003 reproduced with mocked model responses. Neither exercise measured live speech quality.
 
 ## Blockers
 
 - `B-005` (no licensed audio / live provider key), `B-017` as referenced by the plan; Flutter/Android device absent on this host; `B-003`, `B-006`, `B-014`, `B-016` remain.
 
-## Next Eligible Task
+## Handoff
 
-Phase 4 (Flutter reliability and usability): verify QA reports against the intended version after repair, review STAB-12..STAB-16, and rerun the publish-service regression.
+Siddhesh needs STAB-09 and STAB-10 evidence before signing off [STAB-11](../../docs/v2/2027-01-01/INTEGRATION/DEPENDENCY_TRACKER.md#phase-3). Service tests alone leave microphone recovery, device timing and WER open.
