@@ -146,6 +146,13 @@
       "title": "Measure the existing extraction gold set",
       "cmd": ["python", "-m", "pytest", "services/nlp-service/tests/integration/test_schema_f1.py", "-s", "-q"],
       "skip_if": null
+    },
+    "SID-09-FACTS": {
+      "title": "Verify BUG-001 to BUG-003 catalog and price grounding with the offline NLP suites",
+      "owner": "Siddhesh",
+      "allowed_files": ["docs/proofs.json", "services/nlp-service/core/schema_builder.py", "services/nlp-service/tests/integration/test_nlp_edge_cases.py"],
+      "cmd": ["python", "-m", "pytest", "services/nlp-service/tests", "-q"],
+      "skip_if": null
     }
   }
 }
