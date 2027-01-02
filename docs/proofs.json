@@ -125,6 +125,33 @@
       "title": "Measure the existing extraction gold set",
       "cmd": ["python", "-m", "pytest", "services/nlp-service/tests/integration/test_schema_f1.py", "-s", "-q"],
       "skip_if": null
+    },
+    "AAY-03": {
+      "title": "Phase 0 BUG-003 check product associations, correction and structured issues",
+      "allowed_files": [
+        "services/nlp-service/core/schema_builder.py",
+        "services/nlp-service/tests/integration/test_nlp_edge_cases.py"
+      ],
+      "cmd": ["python", "-m", "pytest", "services/nlp-service/tests/integration/test_nlp_edge_cases.py", "-q"],
+      "skip_if": null
+    },
+    "AAY-04": {
+      "title": "Phase 0 check model and fallback catalogs across languages",
+      "allowed_files": [
+        "services/nlp-service/tests/integration/test_nlp_edge_cases.py",
+        "services/nlp-service/tests/integration/test_multilingual_fallback.py"
+      ],
+      "cmd": ["python", "-m", "pytest", "services/nlp-service/tests/integration/test_nlp_edge_cases.py", "services/nlp-service/tests/integration/test_multilingual_fallback.py", "-q"],
+      "skip_if": null
+    },
+    "AAY-06": {
+      "title": "Phase 0 BUG-001, BUG-002 and BUG-004 verify fallback catalogs and NLP regressions",
+      "allowed_files": [
+        "services/nlp-service/core/schema_builder.py",
+        "services/nlp-service/tests/integration/test_multilingual_fallback.py"
+      ],
+      "cmd": ["python", "-m", "pytest", "services/nlp-service/tests", "-q"],
+      "skip_if": null
     }
   }
 }
