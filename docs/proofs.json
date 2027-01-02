@@ -120,6 +120,13 @@
       "cmd": ["python", "-m", "pytest", "tests/contract/test_verify_step.py", "-q"],
       "skip_if": null
     },
+    "SID-10-PROOFS": {
+      "title": "Verify baseline failures, prerequisite skips and the active Python interpreter",
+      "owner": "Siddhesh",
+      "allowed_files": ["docs/proofs.json", "scripts/record_baseline.py", "scripts/verify_step.py", "tests/contract/test_verify_step.py"],
+      "cmd": ["python", "-m", "pytest", "tests/contract/test_verify_step.py::TestProofIntegrity", "-q"],
+      "skip_if": null
+    },
     "T7": {
       "title": "pytest.ini restricts collection",
       "cmd": ["python", "scripts/check_invariants.py", "--rule", "testpaths"],
