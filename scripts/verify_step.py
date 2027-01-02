@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -42,6 +43,9 @@ def save_state(step: str, status: str, output: str) -> None:
 
 
 def run(cmd: list[str]) -> subprocess.CompletedProcess:
+    # On Windows, CreateProcess does not expand PATHEXT to find flutter.bat.
+    if sys.platform == "win32" and cmd[0] == "flutter":
+        cmd = [shutil.which("flutter") or cmd[0], *cmd[1:]]
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=1800)
 
 
