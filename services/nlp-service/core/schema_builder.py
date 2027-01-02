@@ -151,68 +151,28 @@ def _heuristic_fallback_extractor(prompt: str) -> dict[str, Any]:
         if len(unique) == 1:
             contact[field] = unique.pop()
 
-    # Extract products from explicit price mentions.
-    # Two shapes occur in real prompts:
-    #   "Sourdough Bread for Rs 180"   (keyword between name and price)
-    #   "smart watches 2500"           (name then bare number)
-    products: list[dict[str, Any]] = []
-    normalized = _ascii_digits(prompt)
-    keyword_pairs = re.findall(
-        r"([A-Za-z\u0900-\u0963\u0970-\u097f][A-Za-z\u0900-\u0963\u0970-\u097f \t'&-]*?)"
-        r"\s+(?:for\s+|at\s+|costs?\s+|price\s+)?"
-        r"(rs\.?|inr|₹|rupees?|रुपये|रु\.?|usd|\$|eur|€|gbp|£)\s*"
-        r"(\d+(?:\.\d+)?)(?!\d|\.\d)",
-        normalized,
-        re.IGNORECASE,
-    )
-    bare_pairs = re.findall(
-        r"([A-Za-z][A-Za-z\s'&-]{2,40}?)\s+(\d{2,7}(?:\.\d+)?)(?!\d)",
-        normalized,
-    )
-
-    # Words that begin a clause rather than a product name.
-    STOP_PREFIX = ("and", "we", "our", "with", "selling", "sells", "sell",
-                   "open", "call", "contact", "whatsapp", "located", "near",
-                   "in", "at", "for", "store", "shop", "the", "a", "an")
-    BLOCK = {"we", "our", "call", "contact", "open", "located",
-             "price", "cost", "rupees", "rs", "inr"}
-
-    seen: set[str] = set()
-
-    def add(name: str, price: str, currency: str = "INR") -> None:
-        clean = re.sub(r"\s+", " ", name).strip(" ,.-'&")
-        clean = re.split(r"\b(?:sells?|selling|offers?|offering)\s+", clean, flags=re.I)[-1]
-        clean = re.sub(r"\s+(?:for|at|rs|rupees?)$", "", clean, flags=re.I)
-        words = clean.split()
-        while words and words[0].lower() in STOP_PREFIX:
-            words.pop(0)
-        clean = " ".join(words)
-        if len(clean) < 2 or len(clean.split()) > 6:
-            return
-        if any(w in clean.lower().split() for w in BLOCK):
-            return
-        key = clean.lower()
-        if key in seen:
-            return
-        seen.add(key)
-        products.append({
-            "name": clean[0].upper() + clean[1:],
-            "price": float(price),
+    # Use the same price spans as model validation. A second bare-number
+    # scan would also treat "Tea for Rs 20" as an item named "Tea for".
+    products: dict[str, dict[str, Any]] = {}
+    for name, price, currency in _priced_items(prompt):
+        key = name.casefold()
+        if key in products:
+            previous = products[key]
+            if (previous["price"], previous["currency"]) != (price, currency):
+                previous["price"] = None
+            continue
+        products[key] = {
+            "name": name[0].upper() + name[1:],
+            "price": price,
             "currency": currency,
             "is_suggested": False,
-        })
-
-    currencies = {"usd": "USD", "$": "USD", "eur": "EUR", "€": "EUR", "gbp": "GBP", "£": "GBP"}
-    for name, currency, price in keyword_pairs:
-        add(name, price, currencies.get(currency.lower(), "INR"))
-    for name, price in bare_pairs:
-        add(name, price)
+        }
 
     return {
         "shop_name": shop_name or "Storefront",
         "category": category,
         "description": "",
-        "products": products,
+        "products": list(products.values()),
         "hours": [hours_match.group(1).strip()] if hours_match else [],
         "location": {"city": city} if city else None,
         "contact": contact if contact else {},
@@ -352,6 +312,10 @@ async def extract_storefront_spec(
         if not spec.products:
             valid = False
             invalid.append({"field": "products", "reason": "no priced product found"})
+        for index, product in enumerate(spec.products):
+            if product.price is None:
+                valid = False
+                invalid.append({"field": f"products.{index}.price", "reason": "confirm conflicting prices"})
         if reason:
             valid = False
             invalid.append({"field": "llm", "reason": reason})

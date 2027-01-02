@@ -22,6 +22,74 @@ from core.schema_builder import extract_storefront_spec  # noqa: E402
 FIXTURES = ROOT / "data/seed/storefront_specs/multilingual.json"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("brief,expected", [
+    ("Rahul Electronics in Pune sells Headphones Rs 3,499 and Laptop Rs 54,990.",
+     [("Headphones", 3499), ("Laptop", 54990)]),
+    ("Sun Cafe sells Tea for Rs 20 and Coffee for Rs 50.",
+     [("Tea", 20), ("Coffee", 50)]),
+    ("Pune Electronics sells Camera ₹1,25,000 and Cable Rs. 1,250.50.",
+     [("Camera", 125000), ("Cable", 1250.50)]),
+    ("सूरज कैफे। चाय ₹९९.५० और कॉफी ₹१,२५०।",
+     [("चाय", 99.50), ("कॉफी", 1250)]),
+    ("Sun Cafe sells Tea 100 ml for Rs 20 and Tea 200 ml for Rs 35.",
+     [("Tea 100 ml", 20), ("Tea 200 ml", 35)]),
+    ("Pune Bakery. Bread 120, Cake ₹1,300, Bread 120, Sample ₹0.",
+     [("Bread", 120), ("Cake", 1300), ("Sample", 0)]),
+])
+async def test_fallback_exact_catalog(monkeypatch, brief, expected):
+    """BUG-001 and BUG-002: assert every named offer, including multiplicity."""
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    spec, valid, issues = await extract_storefront_spec(brief)
+
+    assert spec.source == "fallback"
+    assert valid and not issues
+    assert [(p.name, p.price, p.currency) for p in spec.products] == [
+        (name, price, "INR") for name, price in expected
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("amount", ["Rs 3,49", "₹1,25,00", "₹12.345"])
+async def test_fallback_does_not_accept_a_price_prefix(monkeypatch, amount):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    spec, valid, issues = await extract_storefront_spec(f"Sun Cafe sells Tea for {amount}.")
+
+    assert not valid
+    assert not spec.products
+    assert any(issue["field"] == "products" for issue in issues)
+
+
+@pytest.mark.asyncio
+async def test_repeated_item_with_conflicting_prices_needs_confirmation(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    spec, valid, issues = await extract_storefront_spec(
+        "Sun Cafe sells Tea for Rs 20, Coffee for Rs 50 and Tea for Rs 30."
+    )
+
+    assert not valid
+    assert [(p.name, p.price) for p in spec.products] == [("Tea", None), ("Coffee", 50)]
+    assert issues == [{"field": "products.0.price", "reason": "confirm conflicting prices"}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("locale,shop,sale,repair", [
+    ("en", "Ravi Textiles", "Cotton shirts", "Shirt repair"),
+    ("hi", "रवि वस्त्र", "कपड़े", "कपड़ों की मरम्मत"),
+    ("mr", "रवी वस्त्र", "कपडे", "कपड्यांची दुरुस्ती"),
+])
+async def test_clothing_sales_and_repairs_have_distinct_categories(monkeypatch, locale, shop, sale, repair):
+    """BUG-004: a clothing reference alone must not override a repair service."""
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    for item, category in [(sale, "apparel"), (repair, "services")]:
+        spec, valid, issues = await extract_storefront_spec(f"{shop}. {item} ₹545.", language=locale)
+
+        assert valid and not issues
+        assert spec.shop_name == shop
+        assert spec.category.value == category
+        assert [(p.name, p.price, p.currency) for p in spec.products] == [(item, 545, "INR")]
+
+
 def normalized(value: object) -> str:
     digits = "".join(
         str(unicodedata.decimal(c)) if c.isdecimal() else c
