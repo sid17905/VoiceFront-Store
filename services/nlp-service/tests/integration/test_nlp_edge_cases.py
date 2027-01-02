@@ -6,6 +6,7 @@ without calling the network.
 """
 from __future__ import annotations
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -54,6 +55,59 @@ class _FakeClient:
             choices=[SimpleNamespace(message=SimpleNamespace(content=item))],
             usage=SimpleNamespace(total_tokens=10),
         )
+
+
+CAFE_BRIEF = "Sun Cafe sells Tea for Rs 20 and Coffee for Rs 50."
+
+
+def _catalog(items, shop="Sun Cafe", currency="INR"):
+    return json.dumps({
+        "shop_name": shop,
+        "category": "food",
+        "products": [
+            {"name": name, "price": price, "currency": currency}
+            for name, price in items
+        ],
+    })
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("items,kept,fields", [
+    ([("Tea", 50), ("Coffee", 20)], [("Tea", None), ("Coffee", None)],
+     {"products.0.price", "products.1.price"}),
+    ([("Tea", 20)], [("Tea", 20)], {"products"}),
+    ([], [], {"products"}),
+    ([("Tea", None), ("Coffee", 50)], [("Tea", None), ("Coffee", 50)], {"products.0.price"}),
+])
+async def test_model_retries_and_flags_unresolved_catalog(monkeypatch, items, kept, fields):
+    """BUG-003: a number elsewhere in the prompt cannot support this price."""
+    fake = _FakeClient([_catalog(items)] * 2)
+    monkeypatch.setattr(schema_builder, "groq_client", lambda: fake)
+
+    spec, valid, issues = await schema_builder.extract_storefront_spec(CAFE_BRIEF)
+
+    assert fake.calls == 2
+    assert valid is False
+    assert [(p.name, p.price) for p in spec.products] == kept
+    assert {issue["field"] for issue in issues} == fields
+    assert all(set(issue) == {"field", "reason"} and issue["reason"] for issue in issues)
+
+
+@pytest.mark.asyncio
+async def test_model_correction_may_reorder_but_must_preserve_pairs(monkeypatch):
+    corrected = [("Coffee", 50), ("Tea", 20)]
+    fake = _FakeClient([_catalog([("Tea", 50), ("Coffee", 20)]), _catalog(corrected)])
+    monkeypatch.setattr(schema_builder, "groq_client", lambda: fake)
+
+    spec, valid, issues = await schema_builder.extract_storefront_spec(CAFE_BRIEF)
+
+    assert fake.calls == 2
+    assert spec.source == "groq"
+    assert valid is True
+    assert issues == []
+    assert [(p.name, p.price, p.currency) for p in spec.products] == [
+        ("Coffee", 50, "INR"), ("Tea", 20, "INR"),
+    ]
 
 
 def test_prompt_boundaries_return_documented_errors():

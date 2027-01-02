@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import re
 import time
 import unicodedata
+from collections.abc import Iterator
 from typing import Any, Tuple, List
 
 from common_utils.groq_client import (
@@ -231,32 +233,83 @@ def _searchable(value: str) -> str:
     )
 
 
+_AMOUNT = r"(?:\d{1,2}(?:,\d{2})+,\d{3}|\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?"
+_PRICE = re.compile(
+    r"(?<!\S)(?:(?P<link>for|at|costs?|price)\s+)?"
+    r"(?:(?P<currency>rs\.?|inr|₹|rupees?|रुपये|रु\.?|usd|\$|eur|€|gbp|£)\s*)?"
+    rf"(?P<amount>{_AMOUNT})(?!\w|[.,]\d|%)",
+    re.IGNORECASE,
+)
+_CURRENCIES = {"usd": "USD", "$": "USD", "eur": "EUR", "€": "EUR", "gbp": "GBP", "£": "GBP"}
+_END_OF_ITEM = re.compile(r"\s*(?:$|[.,;!?।]|(?:and|और|आणि|व)\s)", re.IGNORECASE)
+
+
+def _priced_items(prompt: str) -> Iterator[tuple[str, float, str]]:
+    """Associate each price with the preceding name in its own clause."""
+    text = _ascii_digits(prompt)
+    start = 0
+    for match in _PRICE.finditer(text):
+        amount = match["amount"].replace(",", "")
+        # Keep model numbers and sizes as part of the name when a price follows.
+        bare = not match["currency"] and not match["link"]
+        if bare and (not 2 <= len(amount.split(".")[0]) <= 7 or not _END_OF_ITEM.match(text, match.end())):
+            continue
+        clause = re.split(
+            r"[.,;:!?\n।]|\b(?:sells?|selling|offers?|offering)\s+",
+            prompt[start:match.start()], flags=re.IGNORECASE,
+        )[-1]
+        start = match.end()
+        words = clause.strip(" .-'&").split()
+        while words and words[0].casefold() in {
+            "and", "we", "our", "with", "in", "at", "for", "store", "shop",
+            "the", "a", "an", "और", "आणि", "व",
+        }:
+            words.pop(0)
+        name = " ".join(words)
+        if len(name) < 2 or len(words) > 6 or not any(char.isalpha() for char in name):
+            continue
+        if any(word.casefold() in {
+            "call", "contact", "phone", "whatsapp", "open", "hours", "located",
+            "near", "price", "cost", "rupees", "rs", "inr", "फोन", "संपर्क",
+        } for word in words):
+            continue
+        currency = _CURRENCIES.get((match["currency"] or "").lower(), "INR")
+        price = float(amount)
+        if math.isfinite(price):
+            yield name, price, currency
+
+
 def _check_model_facts(spec: StorefrontSpec, prompt: str) -> list[dict[str, str]]:
     """Flag values that need a merchant check before they are displayed as facts."""
     prompt = _ascii_digits(prompt)
-    numbers = {
-        float(value.replace(",", ""))
-        for value in re.findall(r"\d+(?:,\d{2,3})*(?:\.\d+)?", prompt)
-    }
+    prices: dict[str, set[tuple[float, str]]] = {}
+    for name, price, currency in _priced_items(prompt):
+        prices.setdefault(_searchable(name), set()).add((price, currency))
     issues: list[dict[str, str]] = []
     searchable = f" {_searchable(prompt)} "
-    if f" {_searchable(spec.shop_name)} " not in searchable:
+    if f" {_searchable(_ascii_digits(spec.shop_name))} " not in searchable:
         issues.append({"field": "shop_name", "reason": "confirm the shop name against the brief"})
     grounded_products = []
-    for index, item in enumerate(spec.products):
-        if f" {_searchable(item.name)} " not in searchable:
+    seen: set[str] = set()
+    for item in spec.products:
+        key = _searchable(_ascii_digits(item.name))
+        if not key or key in seen or f" {key} " not in searchable:
             issues.append({"field": "products", "reason": "confirm the catalog against the brief"})
             continue
+        seen.add(key)
+        index = len(grounded_products)
         grounded_products.append(item)
-        if item.price is None:
+        if item.price is None and key not in prices:
             continue
-        try:
-            supported = float(_ascii_digits(str(item.price)).replace(",", "")) in numbers
-        except ValueError:
-            supported = False
-        if not supported:
+        amount = _ascii_digits(str(item.price)).strip()
+        value = float(amount.replace(",", "")) if re.fullmatch(_AMOUNT, amount) else None
+        if value is None or prices.get(key) != {(value, item.currency)}:
             item.price = None
             issues.append({"field": f"products.{index}.price", "reason": "confirm price against the brief"})
+        else:
+            item.price = value
+    if prices.keys() - seen:
+        issues.append({"field": "products", "reason": "include all priced items from the brief"})
     spec.products = grounded_products
     if spec.contact:
         for field, label in (
