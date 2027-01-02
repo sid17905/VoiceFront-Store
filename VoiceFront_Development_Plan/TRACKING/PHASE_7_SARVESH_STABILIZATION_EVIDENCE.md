@@ -20,6 +20,8 @@
 
 ## STAB-29 Observations
 
+To repeat the sequential browser check, use the [Phase 5 audit](PHASE_5_SARVESH_STABILIZATION_EVIDENCE.md) three times in one process on `fixture-bad.html`. Record findings and process counts before and after. With `RUN_BROWSER_PIPELINE=1` and `QA_CHROMIUM_CHANNEL=chrome`, run `python -m pytest tests/e2e/test_versioned_publish.py -q --basetemp <fresh-directory>` twice with different empty temporary paths. Sum each directory’s file sizes after its run. The sample excludes concurrent workflows.
+
 - **Browser cleanup:** repeated audits and two full E2E processes left the Chrome process count unchanged (`12` -> `12`).
 - **Temp storage:** two independent E2E basetemps were effectively identical (`137143` vs `137141` bytes); no growth between runs.
 - **Version isolation:** `tests/e2e/test_versioned_publish.py` asserts the original bundle bytes are unchanged after repair and that the repaired revision is a new version.
@@ -40,6 +42,6 @@
 
 - STAB-27/STAB-28 evidence absent; `B-003`, `B-006`, `B-014`, `B-016` remain.
 
-## Next Eligible Task
+## Handoff
 
-Phase 8 (Freeze and acceptance): review STAB-31..STAB-33, verify the published artifact bytes and prepare recovery instructions.
+Siddhesh owns STAB-27 and STAB-28. Sarvesh needs those results and an approved isolated host before the [STAB-29 concurrency exercise](../../docs/v2/2027-01-01/INTEGRATION/DEPENDENCY_TRACKER.md#phase-7). The two sequential runs leave capacity unresolved.
