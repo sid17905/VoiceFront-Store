@@ -9,6 +9,8 @@
 
 ## Registered Proofs on the Single Candidate
 
+These are Sarvesh’s results on `88a74d6`. Siddhesh checked the recovery steps after [PR #6](https://github.com/sid17905/VoiceFront-Store/pull/6) merged into `main` at `edbddf2`. The [shared Phase 8 decision](../../docs/v2/2027-01-01/INTEGRATION/DEPENDENCY_TRACKER.md#phase-8) is still pending.
+
 Non-browser steps run through `scripts/verify_step.py`:
 
 | Step | Result | Classification |
@@ -31,7 +33,7 @@ Direct reruns with `.venv\Scripts\python.exe`:
 
 ### Phase 8 Findings
 
-- **F-4 (STAB-02, owner Siddhesh):** `scripts/verify_step.py` runs commands with bare `python`, which on this host resolves to `C:\Users\dhanr\AppData\Roaming\uv\python\...\python.exe` (no pytest). Proofs S3, S4, N5 and SID-10-COMPOSE therefore report `RED` although they pass under `.venv\Scripts\python.exe`. The verifier should invoke `sys.executable` or the project venv.
+- **F-4** · On Sarvesh’s host, bare `python` launched a different environment without pytest. Direct runs under the project interpreter succeeded. See [the Phase 1 recheck](PHASE_1_SARVESH_STABILIZATION_EVIDENCE.md) for Siddhesh’s later verifier results at `c1e79cb`.
 - **A4 is genuinely red:** `scripts/check_invariants.py --rule no-syspath` reports `51 hits (allowed 0)` across `scripts/`, `tests/` and `services/*/conftest.py` (e.g. `services/qa-service/conftest.py:7-9`, `tests/e2e/_loader.py:46-47`). This is a real open proof on the candidate.
 - I2 and F1 cannot run on this host (no `terraform`, no `flutter`); `verify_step.py` crashes with `FileNotFoundError` instead of SKIP (F-1, Phase 1).
 - G0 was not run because `scripts/record_baseline.py` rewrites tracked `tests/baseline.json`.
@@ -43,26 +45,28 @@ Direct reruns with `.venv\Scripts\python.exe`:
 - Repair produces a new version and leaves the original bundle bytes unchanged; publishing the repaired version uploads exactly the re-audited bytes.
 - Success is returned only after CloudFront invalidation is confirmed (`test_publish_storefront_returns_live_url_only_after_invalidation_confirmed`).
 
-## Recovery Instructions (offline / stubbed-AWS scope)
+## Recovery instructions for offline and stubbed publication
 
-1. **QA failed (409 `PUBLISH_QA_NOT_PASSED`):** run `/v1/qa/run` with `auto_repair: true`; if a repaired version is returned in `X-Storefront-Version`, review and publish that new version. The original bundle is preserved.
-2. **QA unavailable (502 `PUBLISH_QA_UNAVAILABLE`):** check the QA service `/health`; do not publish until a valid QA report is returned.
-3. **Missing bundle (404 `PUBLISH_BUNDLE_NOT_FOUND`):** regenerate the layout for the version; the bundle directory is the source of truth (`LAYOUT_BUNDLE_DIR` / `QA_REPAIRED_BUNDLE_DIR`).
-4. **Missing config (503 `PUBLISH_NOT_CONFIGURED`):** set `PUBLISH_DOMAIN`, `PUBLISH_S3_BUCKET`, `PUBLISH_CLOUDFRONT_DIST_ID`, `PUBLISH_AWS_REGION`; no upload occurs before validation.
-5. **Invalidation timeout (502):** the S3 object is already written; republish the same version (deterministic `CallerReference`) and wait for confirmation. Do not report success before invalidation completes.
-6. **Rollback:** republish a previously audited immutable version id (old bundles are never overwritten), then confirm invalidation. Restore `qa_history.db` and the generated/repaired bundle directories from backup to recover the QA/patch store.
-7. **Live staging:** still requires human action (`B-006`, `B-016`); no agent cloud mutation.
+1. **QA failed (409)** · Keep publication disabled. For a stored version, request `POST /v1/qa/run` with `auto_repair` enabled. Preserve the original. If a repair returns `X-Storefront-Version`, review the new HTML and its fresh report together. Require `qa_report.passed == true` for that ID before attempting publication. A remaining critical finding blocks publication even after a repair. The [publisher](../../services/publish-service/routers/publish.py) audits the stored bytes again.
+2. **QA unavailable** · Check `QA_URL` and QA health. Missing configuration returns 503. A failed request or invalid report returns 502. Keep publication blocked until QA returns a valid passing report.
+3. **Missing bundle (404)** · Restore the original bytes from a trusted backup if available. Regeneration creates a [new version ID](../../packages/common_utils/bundles.py). Run QA and obtain merchant review of that version before publication.
+4. **Missing publish configuration (503)** · Ask the operator to verify `PUBLISH_DOMAIN`, `PUBLISH_S3_BUCKET`, `PUBLISH_CLOUDFRONT_DIST_ID` and `PUBLISH_AWS_REGION`. The publisher validates configuration before upload.
+5. **Invalidation timeout (502)** · The upload already occurred. Review the operation before retrying the same immutable version. Confirm invalidation and retrieval of the audited bytes before reporting live success.
+6. **Rollback** · Under D-02 each version has [its own URL](../../services/publish-service/core/s3_uploader.py). Verify the previous revision, then restore its link through the approved operator process. Republishing an old ID leaves the newer URL unchanged. Restore bundle directories and the SQLite database from backup if needed.
+7. **Live staging** · Human approval and the B-006 and B-016 prerequisites remain outstanding.
+
+**Integration recheck at `edbddf2`** · With temporary generated and repaired directories and an isolated `QA_HISTORY_PATH`, store the same HTML twice with `store_bundle`. Use one image without alt text. Call [`run_qa`](../../services/qa-service/routers/qa.py) on the first ID with automatic repair. Mock the detector to return critical alt-text and contrast findings at 320 px, then only critical contrast. The two starting IDs differed. The repaired ID was distinct, the original bytes remained intact, and the report showed one repair, one critical finding, `FAILED` and `passed=False`. No upload was attempted. The first Windows cleanup encountered an open SQLite handle. A repeat with garbage collection before cleanup exited 0.
 
 ## STAB-31..STAB-33 Review
 
-- **STAB-31** (defect triage / freeze): candidate is frozen at `88a74d6` for this evidence; open P0 extraction defects (BUG-001/002/003), A4 red proof and verifier findings (F-1..F-4) remain to triage.
+- **STAB-31** · `88a74d6` identifies the measurements above. A release freeze still requires the owner evidence and disposition of BUG-001 and BUG-003 (P0), BUG-002 (P1) and the failed A4 check.
 - **STAB-32** (repeat checks on one commit): recorded above; separate PASS / verifier-RED / blocked / unavailable outcomes.
 - **STAB-33** (documentation, sign-off, handoff): not assembled; STAB-26..30 evidence is not present in this tree.
 
 ## Blockers
 
-- STAB-26..30 evidence absent; A4 red; F-1..F-4 verifier defects; `B-003`, `B-006`, `B-014`, `B-016` remain.
+- STAB-26 through STAB-30 evidence is incomplete. A4 failed on the reviewed revision. B-003, B-006, B-014 and B-016 limit the environments covered.
 
-## Next Eligible Task
+## Handoff
 
-Phase 9 (Pattern library): CMP-05 requires CMP-04 and INT-02 requires INT-01/CMP-02, none of which are present; record blocked status and any independent review.
+Siddhesh will collect the missing journey, reliability and usability evidence before the shared freeze. [Phase 9](PHASE_9_SARVESH_STABILIZATION_EVIDENCE.md) contains independent preparation only.
