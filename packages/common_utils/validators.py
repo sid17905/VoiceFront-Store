@@ -6,7 +6,7 @@ URL path without passing through these helpers.
 from __future__ import annotations
 
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 _VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 
@@ -54,8 +54,9 @@ def safe_child(base: Path, filename: str) -> Path:
         raise InvalidIdentifier("filename must be a non-empty string")
     if "\x00" in filename:
         raise InvalidIdentifier("NUL byte in filename")
-    candidate_input = Path(filename)
-    if candidate_input.is_absolute() or candidate_input.drive:
+    # Check both separator styles on every host before resolving on the local filesystem.
+    candidate_input = PureWindowsPath(filename)
+    if candidate_input.anchor:
         raise InvalidIdentifier(f"absolute path not allowed: {filename!r}")
     if any(part == ".." for part in candidate_input.parts):
         raise InvalidIdentifier(f"parent segment not allowed: {filename!r}")

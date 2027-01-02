@@ -42,7 +42,13 @@ def test_safe_child_stays_inside(tmp_path):
     assert safe_child(tmp_path, "ok.html").exists()
 
 
-@pytest.mark.parametrize("bad", ["../ok.html", "..\\ok.html", "/etc/passwd", "sub/../ok.html"])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "../ok.html", "..\\ok.html", "/etc/passwd", "sub/../ok.html",
+        r"sub\..\ok.html", r"sub/..\ok.html", r"C:\files\ok.html", r"\ok.html",
+    ],
+)
 def test_safe_child_blocks_escape(tmp_path, bad):
     with pytest.raises(InvalidIdentifier):
         safe_child(tmp_path, bad)
