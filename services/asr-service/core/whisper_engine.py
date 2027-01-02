@@ -158,8 +158,15 @@ async def transcribe_audio(
 
     try:
         from groq import APIConnectionError, APITimeoutError, RateLimitError
-    except ImportError as exc:  # pragma: no cover
-        raise AsrUnavailable("groq package is not installed") from exc
+    except ImportError:  # pragma: no cover - offline/optional SDK
+        class APIConnectionError(Exception):
+            pass
+
+        class APITimeoutError(Exception):
+            pass
+
+        class RateLimitError(Exception):
+            pass
 
     call = retry(
         stop=stop_after_attempt(3),
