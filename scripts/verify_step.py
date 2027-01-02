@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,48 +37,68 @@ def save_state(step: str, status: str, output: str) -> None:
             state = json.loads(STATE.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             state = {}
-    state[step] = {"status": status, "proof": output.strip()[-1200:],
-                   "at": subprocess.run(["python", "-c", "import datetime;print(datetime.datetime.now().isoformat(timespec='seconds'))"],
-                                        capture_output=True, text=True).stdout.strip()}
+    state[step] = {
+        "status": status,
+        "proof": output.strip()[-1200:],
+        "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
     STATE.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
+
+def proof_command(cmd: list[str]) -> list[str]:
+    """Run registry Python commands in the same environment as the verifier."""
+    return [sys.executable, *cmd[1:]] if cmd[0] == "python" else cmd
 
 
 def run(cmd: list[str]) -> subprocess.CompletedProcess:
     # On Windows, CreateProcess does not expand PATHEXT to find flutter.bat.
     if sys.platform == "win32" and cmd[0] == "flutter":
         cmd = [shutil.which("flutter") or cmd[0], *cmd[1:]]
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=1800)
+    try:
+        return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=1800, check=False)
+    except FileNotFoundError:
+        # Only an optional prerequisite probe may turn this into a skip.
+        return subprocess.CompletedProcess(cmd, 127, "", f"Command not found: {cmd[0]}")
 
 
-def verify(step: str, spec: dict) -> int:
+def verify_status(step: str, spec: dict) -> str:
     title = spec.get("title", "")
     print(f"\n=== {step} — {title}")
 
     skip_if = spec.get("skip_if")
     if skip_if:
-        probe = run(skip_if)
+        probe = run(proof_command(skip_if))
         if probe.returncode != 0:
-            print(f"  {SKIP} prerequisite missing: {' '.join(shlex.quote(c) for c in skip_if)}")
-            print(f"  reason: {(probe.stderr or probe.stdout).strip().splitlines()[-1] if (probe.stderr or probe.stdout).strip() else 'no output'}")
-            save_state(step, "skip", "prerequisite missing")
-            return 0
+            message = f"prerequisite missing: {shlex.join(skip_if)}"
+            lines = (probe.stderr or probe.stdout or "").strip().splitlines()
+            reason = lines[-1] if lines else "no output"
+            print(f"  {SKIP} {message}")
+            print(f"  reason: {reason}")
+            save_state(step, "skip", f"{message}\n{reason}")
+            return "skip"
 
-    cmd = spec["cmd"]
-    print(f"  $ {' '.join(shlex.quote(c) for c in cmd)}")
+    cmd = proof_command(spec["cmd"])
+    print(f"  $ {shlex.join(cmd)}")
     proc = run(cmd)
     tail = (proc.stdout or "") + (proc.stderr or "")
     print("\n".join("  " + line for line in tail.strip().splitlines()[-15:]))
     if proc.returncode == 0:
         print(f"  {GREEN}")
         save_state(step, "green", tail)
-        return 0
+        return "green"
     print(f"  {RED} (exit {proc.returncode})")
     save_state(step, "red", tail)
-    return 1
+    return "red"
+
+
+def verify(step: str, spec: dict) -> int:
+    return int(verify_status(step, spec) == "red")
 
 
 def git_clean() -> int:
-    out = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
+    out = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=False
+    ).stdout
     if out.strip():
         print("  working tree is not clean:")
         print("\n".join("  " + l for l in out.strip().splitlines()[:40]))
@@ -103,9 +124,9 @@ def main() -> int:
             print(f"{key:5s} {spec.get('title','')}")
         return 0
     if args.all:
-        results = {k: verify(k, v) for k, v in steps.items()}
-        print("\nsummary:", {k: ("green" if v == 0 else "red") for k, v in results.items()})
-        return 0 if all(v == 0 for v in results.values()) else 1
+        results = {k: verify_status(k, v) for k, v in steps.items()}
+        print("\nsummary:", results)
+        return int("red" in results.values())
     if not args.step:
         ap.print_help()
         return 2
