@@ -30,7 +30,7 @@
 
 - **DHI-11 (`services/layout-service/core/renderer.py`, commit `2e5bc40`)**: component-mode rendering now uses `product.price_display` (same formatter as templates), adds `<meta name="description">`, and rewrites nav/product anchors. Rendered HTML is the QA/publish input; the QA/publish suites and browser E2E pass on this revision, so no regression to the audit/repair/publish gate was observed. Currency agreement is re-checked in Phase 2.
 - **SID-10 validation (`packages/common_utils/validators.py`, commit `6c10e77`)**: `safe_child` now rejects absolute/drive paths using `PureWindowsPath` on every host. This tightens `I-S3`; `tests/security` passes.
-- **Revised Flutter client (`voicefront/lib/services/voicefront_backend_service.dart`)**: validates `version_id` (`^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$`), binds QA to the rendered version, and requires the publish `live_url` path to equal `/storefronts/$version/index.html`. This matches the publish contract and cannot accept a stale/mismatched version. Static review only (Flutter absent).
+- The [Flutter client](../../voicefront/lib/services/voicefront_backend_service.dart) submits the requested version for QA, checks repair metadata and requires the returned publication URL to identify that version. This was a static review. Stale responses and device behavior need separate checks.
 - **DHI-06..DHI-12 and AAY-03..AAY-12** are recorded complete on the merged tracker at `5dbcf96`; the QA/repair/publish-facing slices above were re-verified by the suites in this evidence.
 
 ## Blockers
@@ -41,6 +41,8 @@
 - `B-016`: Terraform and AWS CLIs unavailable.
 - Flutter SDK absent on this host; client runtime/analyzer not re-run here.
 
-## Next Eligible Task
+## Integration handoff to Siddhesh
 
-Phase 1 (Baseline and proof integrity): check browser and container prerequisites independently, review STAB-01/STAB-02, and rerun the publish-service regression.
+At `edbddf2`, the merge of [PR #6](https://github.com/sid17905/VoiceFront-Store/pull/6), the [nine CI jobs](https://github.com/sid17905/VoiceFront-Store/actions/runs/53262517370) passed. In separate offline runs on Windows with Python 3.14.3, `python -m pytest <path> -q` exited 0 for `services/publish-service/tests` (35 passed), `services/qa-service/tests` (39 passed with one cache-directory warning), `tests/contract` (84 passed) and `tests/e2e/test_failure_propagation.py` (8 passed).
+
+The [phase board](../../docs/v2/2027-01-01/TRACKING/PROGRESS_TRACKER.md#phase-0-handoff) separates completed original assignments from open release evidence. Recheck merchant facts and the voice timeout audit before sign-off. Later reports provide independent observations while dependencies remain open.
