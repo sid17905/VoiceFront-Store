@@ -101,6 +101,16 @@ The graph expresses dependencies. The component experiment can stay disabled thr
 
 **Exit** Trace original input → transcript → spec → Flutter draft → visible HTML → JSON-LD → verified revision → published or stubbed bytes. Preserve each expected fact and its association at every applicable stage. Any fabricated amount or contact is a release blocker.
 
+### AgentRouter for text and Sarvam AI for speech · Phases 2 and 3
+
+Siddhesh and Aayush will evaluate AgentRouter for text extraction and use Sarvam AI for speech recognition. The current implementation still uses Groq. Confirm each provider's endpoint, authentication, model IDs, data handling and quota before sending approved examples. Plan separate server-side credentials (`AGENTROUTER_API_KEY` and `SARVAM_API_KEY`). Keep both out of Flutter, logs, Git and `GROQ_API_KEY`.
+
+- **Merchant facts (STAB-06–07)** Confirm AgentRouter supports DeepSeek V4.1 Flash and JSON output. Evaluate it against the same frozen briefs as Groq and the offline fallback. Compare schema validity, product and price associations, omissions, invented facts and latency by locale. Exercise malformed JSON, timeouts and quota errors. Record the actual source of each result, including fallbacks.
+- **Independent review** Verify Astra access separately and retain the task-level review evidence required by the [acceptance criteria](../../../VoiceFront_Development_Plan/PROJECT_DOCUMENTATION/ACCEPTANCE_CRITERIA.md). Keep an unavailable review visible.
+- **Speech (STAB-08–11)** Integrate Sarvam AI behind the existing `POST /v1/asr/transcribe` route. Verify Android WAV uploads, English, Hindi and Marathi hints, detected language, timeouts and retry behavior. Missing credentials and provider outages must return the documented failure without fabricating a transcript or silently switching providers. Keep simulation explicit. Measure word error rate and merchant facts on consented recordings before closing B-005 or B-017.
+
+Before implementation, register the file scope and proof for the shared client and affected services. Preserve I-A3–I-A5, I-S1 and D-10. Verify a deliberate rollback to the previous configuration. Deterministic QA and repair remain independent of provider access.
+
 ## Workstream 2 · Speech and localization
 
 **Lead** Aayush. **Device owner** Dhiren. **Inputs** STAB-07 and consented data for live work.
