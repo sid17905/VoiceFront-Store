@@ -5,9 +5,11 @@ import json
 import re
 
 import pytest
+from bs4 import BeautifulSoup
 
+from core.component_picker import pick_components
 from core.palette_engine import get_palette
-from core.renderer import render
+from core.renderer import render, render_components
 
 CATEGORIES = ["food", "apparel", "electronics", "pharmacy", "services"]
 LD_RE = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.S)
@@ -62,6 +64,20 @@ def test_jsonld_preserves_the_complete_catalog(count):
         (offer["itemOffered"]["name"], offer["price"], offer["priceCurrency"])
         for offer in offers
     ] == [(p["name"], p["price"], p["currency"]) for p in products]
+
+
+@pytest.mark.parametrize("category", CATEGORIES)
+def test_component_contact_matches_jsonld_address(category):
+    location = {"address": "12 A & B <Market>", "city": "Pune"}
+    store = spec(category, location=location, contact={})
+    sections = pick_components(store)
+    assert all(sections.values()), "a fallback would bypass the component renderer"
+    html = render_components(store, get_palette(category), sections, locale="mr")
+    address = json.loads(LD_RE.findall(html)[0])["address"]["streetAddress"]
+    assert address == "12 A & B <Market>, Pune"
+    contact = BeautifulSoup(html, "html.parser").find(id="contact")
+    assert contact is not None
+    assert contact.get_text().count(address) == 1
 
 
 def test_script_terminator_is_neutralised():

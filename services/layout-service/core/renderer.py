@@ -493,6 +493,12 @@ def _component_fields(section: str, source: str, ctx: dict[str, Any]) -> str:
         source = source.replace('₹{{ product.price }}', '{{ product.price_display }}')
     elif section == "contact":
         source = source.replace("{{ location.raw_text }}", "{{ location_display }}")
+        # Some contact variants have a heading but no address slot. Bind the
+        # same address as JSON-LD through Jinja so merchant text stays escaped.
+        if ctx["location_display"] and "location_display" not in source:
+            source = source.replace(
+                "</h2>", "</h2><p>{{ labels.address }}: {{ location_display }}</p>", 1,
+            )
         if '<div class="hours">' in source:
             source = source.replace('<div class="hours">', '<div class="hours" id="hours">', 1)
         elif ctx["hours"] and 'id="hours"' not in source:
