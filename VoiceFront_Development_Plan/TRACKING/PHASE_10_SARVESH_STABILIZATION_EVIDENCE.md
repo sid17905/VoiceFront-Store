@@ -20,9 +20,9 @@ No ranked mode exists in this tree: `services/layout-service/core/component_pick
 
 ### Fixture and method
 
-Identical spec for every page: `shop_name="Sarvesh Mart"`, description, three products (`Basmati Rice` 120, `Green Tea` 249.5, `Cold Coffee` 0), hours `Mon-Sat 09:00-21:00`, a full location object and WhatsApp/phone contact. Five categories x three locales (`en`, `hi`, `mr`) = 15 pairs / 30 pages. Render timings are the median of 3 runs; byte counts are UTF-8 HTML length.
+Sarvesh used the same merchant details for each category with `shop_name="Sarvesh Mart"`, a description, Basmati Rice at 120, Green Tea at 249.5, Cold Coffee at 0, hours `Mon-Sat 09:00-21:00`, location and both contacts. The five categories and three locales produced 15 pairs. Byte counts use UTF-8. The original notes mention three-run medians while the table labels times as means. The raw samples and exact aggregation are unavailable. Keep the reported times as historical observations.
 
-| Category | Default bytes (en/hi/mr) | Component bytes (en/hi/mr) | Default ms (mean) | Component ms (mean) |
+| Category | Default bytes (en/hi/mr) | Component bytes (en/hi/mr) | Reported default ms | Reported component ms |
 |---|---|---|---|---|
 | food | 8162 / 8172 / 8171 | 3471 / 3471 / 3474 | 0.23 | 4.00 |
 | apparel | 8521 / 8519 / 8518 | 2840 / 2833 / 2837 | 0.27 | 3.99 |
@@ -31,7 +31,7 @@ Identical spec for every page: `shop_name="Sarvesh Mart"`, description, three pr
 | services | 8269 / 8273 / 8266 | 4985 / 4948 / 4955 | 0.25 | 4.27 |
 | **Total** | **125,921 bytes** | **54,335 bytes** | **0.25 ms** | **4.03 ms** |
 
-- Component pages are ~57% smaller in bytes but ~16x slower to render (per-section `SandboxedEnvironment.from_string` compilation in `renderer.py:render_components`).
+- The component pages totaled about 57% fewer bytes in this sample. The original timing summary alone cannot establish a general performance ratio.
 - **Fact preservation:** 0 failures across all 30 pages for `shop_name`, description meta (exactly 1), hours text, `wa.me` WhatsApp link, all product names, exactly 1 JSON-LD block, viewport meta, and `<html lang>`. Broken local fragments: 0 in both modes for every category/locale (the renderer's `_component_fields` anchor rewrite masks raw library mismatches; see Phase 9 `CMP-05`).
 - **Real-browser QA** (`services/qa-service/core/detect_engine.py:detect_violations`, Chrome, 5 viewports 320/375/768/1024/1440):
 
@@ -44,6 +44,12 @@ Identical spec for every page: `shop_name="Sarvesh Mart"`, description, three pr
 
 - **Finding P10-1 (CMP-07):** First-approved component pages introduce 10 accessibility findings per page that the default templates do not have (contrast and target size, one per viewport), even though DOM facts and anchors pass. This matches Phase 5 `P5-2` (target-size fixer incomplete) and shows contrast issues are also present in component mode. Component mode must not be treated as equivalent to default for release.
 - Mobile checks were limited to viewport-meta presence and the QA viewports (320/375/768); no mobile Lighthouse/device run was performed. Performance checks are render time and byte size only.
+
+### Independent replay by Siddhesh
+
+On `8263aa0`, use Python 3.14.3 and the [matrix test](../../services/layout-service/tests/test_layout_matrix.py). Copy `BASE_SPEC` without changing its description, location or contact. Replace the name, hours and products with the values above. Each product has only name, numeric price and INR currency. For each category, call `get_palette` and `pick_components` once. For each locale in en, hi and mr, time three calls each to `render` and `render_components` with `perf_counter_ns`. Take the median for each page and the arithmetic mean of those 15 medians per mode. Sum UTF-8 lengths for the last render of each page.
+
+Default pages totaled 126,709 bytes and averaged 0.286 ms by this method. Component pages totaled 55,886 bytes and averaged 5.310 ms. All 30 pages preserved visible product names, ordered JSON-LD name and price pairs, the HTML language and valid local anchors. These measurements use a specified replacement sample because the original description and contact values were unavailable. They exclude browser startup, QA and delivery.
 
 ### Regression check
 
@@ -63,8 +69,8 @@ Identical spec for every page: `shop_name="Sarvesh Mart"`, description, three pr
 - Missing prerequisite evidence: `CMP-06`, `INT-06`, `INT-07`.
 - No ranked selection mode; only default vs first-approved could be compared.
 - First-approved component pages fail browser QA on contrast and target-size (`P10-1`); raw library anchor mismatches are masked at render time (Phase 9); `STAB-21` `P5-4` signature weakness remains.
-- Existing project blockers: `BUG-001/002/003` (P0 extraction), `A4` red proof, verifier findings `F-1..F-4`, `B-003`, `B-005`, `B-006`, `B-014`, `B-016`.
+- The original [extraction review](PHASE_2_SARVESH_STABILIZATION_EVIDENCE.md) recorded BUG-001 and BUG-003 as P0 and BUG-002 as P1. See the [verifier recheck](PHASE_1_SARVESH_STABILIZATION_EVIDENCE.md) for F-1 through F-4. The A4 failure and B-003, B-005, B-006, B-014 and B-016 still need disposition for their respective scopes.
 
-## Next Eligible Task
+## Handoff
 
-Phase 10 shared exit: record human approval or keep templates enabled. `CMP-08` (requires `CMP-07`, usability evidence) and `INT-09` (requires `INT-08`, `CMP-07`) cannot proceed until `CMP-06`, `INT-06`, `INT-07` evidence exists and the ranked comparison is run. All Sarvesh Phase 0-10 assignments are now recorded; hand off to Siddhesh for main integration.
+Keep default templates enabled. Finalize INT-08 before CMP-07, then INT-09 before CMP-08. The [shared decision](../../docs/v2/2027-01-01/INTEGRATION/DEPENDENCY_TRACKER.md#phase-10) still needs a ranked comparison, independent evidence, usability results and human approval for activation.
